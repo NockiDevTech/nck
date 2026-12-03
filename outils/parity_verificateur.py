@@ -36,6 +36,7 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
+sys.path.insert(0, str(RACINE / "outils"))
 
 MOTEUR = RACINE / "moteur" / "nck-moteur"
 BIN = MOTEUR / "target" / "debug" / "nck-verif"
@@ -114,49 +115,16 @@ def attendu_py(chemin: Path):
 
 
 def mode_sources(chemins: list[str]) -> int:
-    if not BIN.exists():
-        print(
-            "MODE SOURCES INDISPONIBLE : le binaire `nck-verif` n'existe pas.\n"
-            f"Attendu : {BIN}\n"
-            "Il arrive avec le paquet P1 (parseur) — voir `moteur/PLAN.md`. En attendant,\n"
-            f"le mode `fixtures` (défaut) vérifie déjà le vérificateur sur {nb_cas()} AST.",
-            file=sys.stderr,
-        )
-        return 2
+    """Comparaison bout-en-bout, déléguée à `outils/parite_nck_verif.py`.
 
-    divergences = 0
-    total = 0
-    for chemin in fichiers_a_comparer(chemins):
-        total += 1
-        attendu = attendu_py(chemin)
-        obtention = subprocess.run(
-            [str(BIN), str(chemin)], capture_output=True, text=True, check=False
-        )
-        if obtention.returncode != 0:
-            print(f"✗ {chemin.name} : le binaire Rust a échoué ({obtention.stderr.strip()})")
-            divergences += 1
-            continue
-        try:
-            obtenu = json.loads(obtention.stdout)
-        except json.JSONDecodeError as exc:
-            print(f"✗ {chemin.name} : sortie JSON illisible ({exc})")
-            divergences += 1
-            continue
-        for cle in ("espece", "message", "ligne", "colonne"):
-            if obtenu.get(cle) != attendu[cle]:
-                print(f"✗ {chemin.name} : {cle}")
-                print(f"    Python : {attendu[cle]!r}")
-                print(f"    Rust   : {obtenu.get(cle)!r}")
-                divergences += 1
-                break
-    if divergences:
-        print(f"\n{divergences} divergence(s) sur {total} fichier(s)")
-        return 1
-    print(f"PARITÉ OK — {total}/{total} fichiers identiques (espèce, message, position)")
-    return 0
+    Le binaire `nck-verif` lit un AST JSON sur son entrée standard (et non un chemin
+    de fichier) : la traduction AST → JSON vit dans `outils/arbre_vers_json.py`, et
+    la comparaison dans `outils/parite_nck_verif.py`. On garde ce point d'entrée pour
+    que la commande documentée plus haut continue de fonctionner.
+    """
+    import parite_nck_verif
 
-
-# --------------------------------------------------------------------- CLI
+    return parite_nck_verif.main(chemins)
 
 
 def main() -> int:
