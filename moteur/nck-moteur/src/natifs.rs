@@ -732,8 +732,14 @@ pub enum Corps {
     Decl(Rc<DeclFonction>),
     /// Fonction anonyme (`fonction(x): x * 2`).
     Anonyme(Rc<FonctionAnonyme>),
-    /// Méthode liée à un objet (`o.decrire`).
+    /// Méthode liée à un objet (`o.decrire`) : la recherche se fait dans la
+    /// classe de l'objet (dispatch dynamique).
     Liee { objet: Rc<ObjetNck>, nom: String },
+    /// **P3** — méthode du **parent** liée à l'objet (`parent.decrire()` dans
+    /// une méthode redéfinie) : Python capture la fonction du parent
+    /// (`lambda *args: meth(obj, *args)`), d'où ce variant — chercher dans la
+    /// classe de l'objet relancerait la méthode dérivée à l'infini.
+    Heritee { methode: Rc<FonctionNck>, objet: Rc<ObjetNck> },
     /// Pas de corps : méthode abstraite, ou emplacement vide.
     Vide,
     /// **P3** — fonction ou méthode *utilisée* par l'interpréteur : la
@@ -748,7 +754,10 @@ impl fmt::Debug for Corps {
             Corps::Native(nom) => write!(f, "Native({nom})"),
             Corps::Decl(d) => write!(f, "Decl({})", d.nom),
             Corps::Anonyme(_) => write!(f, "Anonyme"),
-            Corps::Liee { objet, nom } => write!(f, "Liee({}.{nom})", objet.classe.nom),
+            Corps::Liee { objet, .. } => write!(f, "Liee({})", objet.classe.nom),
+            Corps::Heritee { objet, methode } => {
+                write!(f, "Heritee({}.{})", objet.classe.nom, methode.nom)
+            }
             Corps::Vide => write!(f, "Vide"),
             Corps::User(fu) => write!(f, "User({})", fu.decl.nom),
         }
@@ -876,15 +885,19 @@ impl fmt::Debug for EnumNck {
 
 impl EnumNck {
     pub fn nouvelle(nom: &str, noms: &[String]) -> EnumNck {
+        // `nom_enum` porte le nom de **l'énumération** (Python : `ValeurEnum.enum`),
+        // pas celui de la valeur : `nom_type_valeur`, `vers_texte` et la
+        // comparaison des énumérations en dépendent.
+        let enumeration = nom.to_string();
         EnumNck {
             nom: nom.to_string(),
             valeurs: noms
                 .iter()
                 .enumerate()
-                .map(|(indice, nom)| {
+                .map(|(indice, valeur)| {
                     Rc::new(ValeurEnum {
-                        nom_enum: nom.to_string(),
-                        nom: nom.clone(),
+                        nom_enum: enumeration.clone(),
+                        nom: valeur.clone(),
                         indice,
                     })
                 })

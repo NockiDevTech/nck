@@ -881,7 +881,9 @@ impl Interpreteur {
         let verifie = ann.as_ref().and_then(|x| x.verif_runtime) == Some(true);
         let type_annote = ann.and_then(|x| x.type_);
         let compose = a.op != "=";
-        let op = a.op.as_str();
+        // Python : `operateur_binaire(op[0], …)` — le premier caractère suffit
+        // (`+=` → `+`), et la voix **générique** est utilisée.
+        let op = a.op.chars().next().unwrap_or('=').to_string();
         // Types statiques des opérandes (Python : `a.cible.type` / `a.valeur.type`).
         let type_cible = self.type_noeud(&a.cible);
         let type_valeur = self.type_noeud(&a.valeur);
@@ -918,8 +920,9 @@ impl Interpreteur {
                     ))
                 })?;
                 let droite = evaluer_droite(self)?;
+                let _ = (type_cible, type_valeur);
                 let resultat =
-                    self.operateur_binaire(op, (a.ligne, a.colonne), actuel, droite, type_cible, type_valeur)?;
+                    self.operateur_generic(&op, (a.ligne, a.colonne), actuel, droite)?;
                 Env::affecter(env, &nom, resultat);
                 Ok(())
             }
@@ -933,8 +936,8 @@ impl Interpreteur {
                 }
                 let actuel = objet.champs.borrow().obtenir(&champ).cloned().unwrap_or(Valeur::Nul);
                 let droite = evaluer_droite(self)?;
-                let resultat =
-                    self.operateur_binaire(op, (a.ligne, a.colonne), actuel, droite, type_cible, type_valeur)?;
+                let _ = (type_cible, type_valeur);
+                let resultat = self.operateur_generic(&op, (a.ligne, a.colonne), actuel, droite)?;
                 objet.champs.borrow_mut().mettre(champ, resultat);
                 Ok(())
             }
@@ -942,7 +945,7 @@ impl Interpreteur {
                 a,
                 index,
                 compose,
-                op,
+                &op,
                 verifie,
                 &type_annote,
                 type_cible,
@@ -1037,14 +1040,9 @@ impl Interpreteur {
                     dico.borrow().obtenir(&cle).cloned().unwrap_or(Valeur::Nul)
                 };
                 let droite = evaluer_droite()?;
-                let resultat = self.operateur_binaire(
-                    op,
-                    (a.ligne, a.colonne),
-                    actuel,
-                    droite,
-                    type_cible,
-                    type_valeur,
-                )?;
+                let _ = (type_cible, type_valeur);
+                let resultat =
+                    self.operateur_generic(op, (a.ligne, a.colonne), actuel, droite)?;
                 dico.borrow_mut().mettre(cle, resultat);
             } else {
                 let droite = evaluer_droite()?;
@@ -1504,11 +1502,10 @@ impl Interpreteur {
                 defauts.push((parametre.nom.clone(), (**defaut).clone()));
             }
         }
-        let classe_parent = if methode {
-            classe.and_then(|c| c.parent.clone())
-        } else {
-            None
-        };
+        // Python : `a_parent = methode and classe.parent is not None`, puis
+        // `env.vars["parent"] = ParentNck(args[0], classe.parent)` — donc
+        // `classe_parent` est le parent **déclaré** de la classe en cours.
+        let classe_parent = if methode { classe.cloned() } else { None };
         let utilisateur = Rc::new(FonctionUser {
             decl: Rc::new(DeclFonction {
                 nom: f.nom.clone(),
@@ -1727,7 +1724,6 @@ impl Interpreteur {
         if let Some(Ok(objet)) = &capt {
             let nom = objet.classe.nom.clone();
             let ancetres = objet.classe.ancetres.clone();
-            let mut attrapee = false;
             for clause in &e.clauses {
                 let type_classe = self
                     .annotations
@@ -1737,13 +1733,12 @@ impl Interpreteur {
                     .unwrap_or_else(|| nom.clone());
                 if nom == type_classe || ancetres.iter().any(|a| *a == type_classe) {
                     Env::declarer(env, &clause.variable, Valeur::Objet(objet.clone()));
-                    attrapee = true;
-                    break;
+                    // Le corps de la clause s'exécute dans la portée courante ;
+                    // une erreur y étant levée, elle remonte (Python : `raise`).
+                    let corps = self.executer_bloc(&clause.corps.instructions, env);
+                    self.executer_enfin(e, env)?;
+                    return corps;
                 }
-            }
-            if attrapee {
-                self.executer_enfin(e, env)?;
-                return Ok(());
             }
             // Aucune clause : l'erreur remonte (Python : `raise exc`).
             self.executer_enfin(e, env)?;
@@ -2418,14 +2413,16 @@ impl Interpreteur {
                 ))
             }
             Valeur::Parent(proxy) => {
-                if proxy.classe.methodes.contains_key(&m.nom) {
+                // La méthode cherchée est celle du **parent** (pas celle de la
+                // classe dérivée, qui la redéfinit peut-être).
+                if let Some(methode) = proxy.classe.methodes.get(&m.nom) {
                     return Ok(Valeur::Fonction(Rc::new(FonctionNck {
                         nom: format!("{}.{}", proxy.classe.nom, m.nom),
                         arite: -1,
                         arite_min: 0,
-                        corps: Corps::Liee {
+                        corps: Corps::Heritee {
+                            methode: methode.clone(),
                             objet: proxy.objet.clone(),
-                            nom: m.nom.clone(),
                         },
                     })));
                 }
@@ -2511,15 +2508,17 @@ impl Interpreteur {
     /// une classe (`a.classe`), sinon une valeur appelable.
     fn e_appel(&self, a: &Appel, env: &Rc<RefCell<Env>>) -> Result<Valeur, Echec> {
         let ann = self.annotations.lire(&verificateur::cle_appel(a));
+        // `methode_native` **avant** `natif` : les deux annotations sont posées
+        // ensemble, et `liste.ajouter(x)` doit passer l'objet en premier argument.
+        if ann.as_ref().and_then(|x| x.methode_native) == Some(true) {
+            return self.e_methode_native(a, env);
+        }
         if let Some(natif) = ann.as_ref().and_then(|x| x.natif.clone()) {
             let arguments = self.arguments_positionnels(&a.arguments, &a.nommes, env)?;
             let contexte = self.contexte();
             let resultat = appeler_native(&natif, self, &contexte, &arguments)
                 .map_err(Echec::Erreur)?;
             return Ok(resultat);
-        }
-        if ann.as_ref().and_then(|x| x.methode_native) == Some(true) {
-            return self.e_methode_native(a, env);
         }
         if let Some(classe) = ann.as_ref().and_then(|x| x.classe.clone()) {
             let trouvee = Env::chercher(env, &classe).ok_or_else(|| {
@@ -2613,36 +2612,40 @@ impl Interpreteur {
         for (nom, expr) in &a.nommes {
             nommes.insert(nom.clone(), self.expr(expr, env)?);
         }
-        let mut positionnels = self
-            .arguments_positionnels(&a.arguments, &[], env)?
-            .into_iter();
+        // `dict(zip(champs, args))` puis `update(nommes)` : les arguments
+        // nommés priment sur les positionnels, qui priment sur les défauts.
+        let positionnels = self.arguments_positionnels(&a.arguments, &[], env)?;
         let (champs, types_champs, defauts, methodes) = {
-            let borrowee = classe;
             (
-                borrowee.champs.clone(),
-                borrowee.types_champs.clone(),
-                borrowee.defauts.clone(),
-                borrowee.methodes.clone(),
+                classe.champs.clone(),
+                classe.types_champs.clone(),
+                classe.defauts.clone(),
+                classe.methodes.clone(),
             )
         };
+        let mut fournis: OrdMap = OrdMap::nouveau();
+        for (indice, champ) in champs.iter().enumerate() {
+            if let Some(valeur) = positionnels.get(indice) {
+                fournis.mettre(Valeur::Texte(champ.clone()), valeur.clone());
+            }
+        }
+        for (nom, valeur) in nommes {
+            fournis.mettre(Valeur::Texte(nom), valeur);
+        }
         let mut valeurs: OrdMap = OrdMap::nouveau();
         for champ in &champs {
             let type_champ = types_champs.get(champ).cloned().unwrap_or_else(|| texte().clone());
-            let valeur = if let Some(valeur) = nommes.get(champ).cloned() {
+            let cle = Valeur::Texte(champ.clone());
+            let valeur = if let Some(valeur) = fournis.obtenir(&cle).cloned() {
                 valeur
             } else if let Some(defaut) = defauts.get(champ) {
                 self.expr(&defaut.expr, &defaut.env.clone())?
             } else {
-                match positionnels.next() {
-                    Some(valeur) => valeur,
-                    None => {
-                        return Err(Echec::Erreur(self.erreur(
-                            format!("il manque le champ obligatoire '{champ}' pour créer un '{}'", classe.nom),
-                            a.ligne,
-                            a.colonne,
-                        )))
-                    }
-                }
+                return Err(Echec::Erreur(self.erreur(
+                    format!("il manque le champ obligatoire '{champ}' pour créer un '{}'", classe.nom),
+                    a.ligne,
+                    a.colonne,
+                )));
             };
             if !crate::types_nck::valeur_compatible(&valeur, &type_champ) {
                 return Err(Echec::Erreur(self.erreur(
@@ -2699,30 +2702,7 @@ impl Interpreteur {
             return Ok(if matches!(gauche, Valeur::Nul) { droite } else { gauche });
         }
         if op == ".." {
-            let entier = |valeur: &Valeur| -> Result<BigInt, Echec> {
-                match valeur {
-                    Valeur::Entier(n) => Ok(n.clone()),
-                    _ => Err(Echec::Erreur(self.erreur(
-                        format!(
-                            "'..' attend deux entiers, mais reçoit un {} et un {}",
-                            nom_type_valeur(&gauche),
-                            nom_type_valeur(&droite)
-                        ),
-                        ligne,
-                        colonne,
-                    ))),
-                }
-            };
-            let borne_basse = entier(&gauche)?;
-            let borne_haute = entier(&droite)?;
-            let un = BigInt::de_i64(1);
-            let mut elements = Vec::new();
-            let mut courant = borne_basse;
-            while courant.compare(&borne_haute) == std::cmp::Ordering::Less {
-                elements.push(Valeur::Entier(courant.clone()));
-                courant = courant.additioner(&un);
-            }
-            return Ok(Valeur::Liste(Rc::new(RefCell::new(elements))));
+            return self.plage(gauche, droite, ligne, colonne);
         }
         // Types **statiques** : une classe d'un côté suffit à déclencher la voie
         // objet (`operateur_objet`), y compris sans valeur d'objet.
@@ -2732,6 +2712,57 @@ impl Interpreteur {
         if classe_statique {
             return self.operateur_classe(op, gauche, droite, (ligne, colonne));
         }
+        self.operateur_generic(op, (ligne, colonne), gauche, droite)
+    }
+
+    /// `plage(a, b)` : `a..b` vaut la liste des entiers de `a` (inclus) à `b`
+    /// (exclu).
+    fn plage(
+        &self,
+        gauche: Valeur,
+        droite: Valeur,
+        ligne: usize,
+        colonne: usize,
+    ) -> Result<Valeur, Echec> {
+        let entier = |valeur: &Valeur| -> Result<BigInt, Echec> {
+            match valeur {
+                Valeur::Entier(n) => Ok(n.clone()),
+                _ => Err(Echec::Erreur(self.erreur(
+                    format!(
+                        "'..' attend deux entiers, mais reçoit un {} et un {}",
+                        nom_type_valeur(&gauche),
+                        nom_type_valeur(&droite)
+                    ),
+                    ligne,
+                    colonne,
+                ))),
+            }
+        };
+        let borne_basse = entier(&gauche)?;
+        let borne_haute = entier(&droite)?;
+        let un = BigInt::de_i64(1);
+        let mut elements = Vec::new();
+        let mut courant = borne_basse;
+        while courant.compare(&borne_haute) == std::cmp::Ordering::Less {
+            elements.push(Valeur::Entier(courant.clone()));
+            courant = courant.additioner(&un);
+        }
+        Ok(Valeur::Liste(Rc::new(RefCell::new(elements))))
+    }
+
+    /// `operateur_binaire(op, noeud, tg, td)` du Python : **voix générique**,
+    /// utilisée aussi bien par `e_Binaire` (quand aucun opérande n'est une
+    /// classe) que par les affectations composées (`+=`…), qui n'invoquent
+    /// jamais la méthode de classe.
+    #[allow(clippy::unused_self)]
+    fn operateur_generic(
+        &self,
+        op: &str,
+        noeud: (usize, usize),
+        gauche: Valeur,
+        droite: Valeur,
+    ) -> Result<Valeur, Echec> {
+        let (ligne, colonne) = noeud;
         if op == "+" {
             return self.plus(gauche, droite, ligne, colonne);
         }
@@ -2800,28 +2831,42 @@ impl Interpreteur {
             return Ok(Valeur::Booleen(!egal_nck(&gauche, &droite, self)?));
         }
         if op == "<" || op == ">" || op == "<=" || op == ">=" {
-            let (objet, autre) = match (&gauche, &droite) {
-                (Valeur::Objet(o), _) => (o.clone(), droite.clone()),
-                (_, Valeur::Objet(o)) => (o.clone(), gauche.clone()),
-                _ => {
-                    return Err(Echec::Erreur(self.erreur(
-                        format!(
-                            "'{op}' n'est pas défini pour un {} : ajoutez une méthode 'inferieur' à la classe",
-                            nom_type_valeur(&gauche)
-                        ),
-                        ligne,
-                        colonne,
-                    )))
+            // Python : `a < b` → `a.inferieur(b)` ; `a > b` → `b.inferieur(a)` —
+            // c'est donc l'objet de **gauche** qui porte `<`/`<=` et celui de
+            // **droite** qui porte `>`/`>=`.
+            let sens_inverse = op == ">" || op == ">=";
+            let (objet, autre) = if sens_inverse {
+                match &droite {
+                    Valeur::Objet(o) => (o.clone(), gauche.clone()),
+                    _ => {
+                        return Err(Echec::Erreur(self.erreur(
+                            format!(
+                                "'{op}' n'est pas défini pour un {} : ajoutez une méthode 'inferieur' à la classe",
+                                nom_type_valeur(&droite)
+                            ),
+                            ligne,
+                            colonne,
+                        )))
+                    }
+                }
+            } else {
+                match &gauche {
+                    Valeur::Objet(o) => (o.clone(), droite.clone()),
+                    _ => {
+                        return Err(Echec::Erreur(self.erreur(
+                            format!(
+                                "'{op}' n'est pas défini pour un {} : ajoutez une méthode 'inferieur' à la classe",
+                                nom_type_valeur(&gauche)
+                            ),
+                            ligne,
+                            colonne,
+                        )))
+                    }
                 }
             };
             methode(self, &objet, "inferieur")?;
-            let verite = if op == "<" || op == "<=" {
-                let resultat = self.appeler_methode(&objet, "inferieur", &[autre.clone()])?;
-                resultat.est_vraie()
-            } else {
-                let resultat = self.appeler_methode(&objet, "inferieur", &[gauche.clone()])?;
-                resultat.est_vraie()
-            };
+            let resultat = self.appeler_methode(&objet, "inferieur", &[autre.clone()])?;
+            let verite = resultat.est_vraie();
             if op == "<=" || op == ">=" {
                 let egal = egal_nck(&gauche, &droite, self)?;
                 return Ok(Valeur::Booleen(verite || egal));
@@ -3194,6 +3239,12 @@ impl Interpreteur {
                 0,
             ))),
             Corps::Liee { objet, nom } => self.appeler_methode(objet, nom, arguments),
+            Corps::Heritee { methode, objet } => {
+                let mut avec_soi = Vec::with_capacity(arguments.len() + 1);
+                avec_soi.push(Valeur::Objet(objet.clone()));
+                avec_soi.extend_from_slice(arguments);
+                self.appeler_fonction_nck(methode, &avec_soi)
+            }
         }
     }
 
@@ -3293,10 +3344,12 @@ impl Interpreteur {
                 Env::declarer(&env, dernier, Valeur::Liste(Rc::new(RefCell::new(surplus))));
             }
         } else if arguments.len() < n_fixes {
-            // Valeurs par défaut : les `n_defauts` derniers paramètres.
-            let manquants = n_fixes - arguments.len();
+            // Valeurs par défaut (Python : `defauts[len(args) - minimum:]`) :
+            // les paramètres **sans** argument sont les derniers de la liste des
+            // défauts.
+            let depart = arguments.len().saturating_sub(minimum);
             for (indice, (nom, expr)) in utilisateur.defauts.iter().enumerate() {
-                if indice < manquants {
+                if indice >= depart {
                     let valeur = self.expr(expr, &utilisateur.env_def)?;
                     Env::declarer(&env, nom, valeur);
                 }
