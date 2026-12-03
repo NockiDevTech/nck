@@ -1,0 +1,4 @@
+fonction f() -> entier:
+    retourner 1
+fin
+@nom

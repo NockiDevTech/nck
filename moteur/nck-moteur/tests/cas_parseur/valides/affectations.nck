@@ -1,0 +1,26 @@
+// Toutes les formes d'affectation
+variable a = 1
+a += 2
+a -= 1
+a *= 3
+a /= 2
+ecrire(a)
+variable l = [1, 2, 3]
+l[0] += 10
+l[1] = 20
+ecrire(l)
+classe Boite:
+    valeur: entier = 0
+fin
+variable b = Boite(1)
+b.valeur += 5
+b.valeur = 7
+ecrire(b.valeur)
+variable x, y = 1, 2
+x, y = y, x
+ecrire(x, y)
+variable p, q, r = [1, 2, 3]
+ecrire(p, q, r)
+variable s = 0
+s += s
+ecrire(s)

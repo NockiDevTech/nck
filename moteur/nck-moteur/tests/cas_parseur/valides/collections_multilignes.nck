@@ -1,0 +1,18 @@
+// Listes et dictionnaires multilignes, virgules finales
+variable liste = [
+    1,
+    2,
+    3,
+]
+variable dico = {
+    "a": 1,
+    "b": 2,
+}
+variable imbrique = [
+    [1, 2],
+    {"cle": [3, 4]},
+    [[5], {"x": 6}],
+]
+variable vide = []
+variable vide_dico = {}
+ecrire(liste, dico, imbrique, vide, vide_dico)

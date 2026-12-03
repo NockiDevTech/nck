@@ -1,0 +1,9 @@
+// Commentaires, mots-clés spéciaux
+// en première ligne, puis :
+ecrire(1)  // en fin de ligne
+classe Enfant herite Parent:
+    fonction voir() -> texte:
+        retourner f"{parent}"
+    fin
+fin
+ecrire(vrai, faux, nul)

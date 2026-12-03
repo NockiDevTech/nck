@@ -1,0 +1,3 @@
+// Erreur de type (lever du vérificateur, avant exécution)
+variable age: entier = "trente"
+ecrire(age)

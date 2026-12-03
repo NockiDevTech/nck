@@ -1,0 +1,27 @@
+// Fonctions comme valeurs, décorateurs, étallement, arguments nommés
+fonction identite(x: quelconque) -> quelconque:
+    retourner x
+fin
+
+fonction triple(f: fonction<entier, entier>) -> fonction<entier, entier>:
+    retourner fonction(x: entier) -> entier: f(f(x))
+fin
+
+@identite
+fonction double(x: entier) -> entier:
+    retourner x * 2
+fin
+
+variable au_carre = fonction(x: entier) -> entier: x * x
+ecrire(triple(au_carre)(3), identite("ok"), double(21))
+
+fonction somme(...nombres: liste<entier>) -> entier:
+    variable total = 0
+    pour n dans nombres:
+        total += n
+    fin
+    retourner total
+fin
+
+variable liste = [1, 2, 3]
+ecrire(somme(...liste), somme(4, 5, ...liste))

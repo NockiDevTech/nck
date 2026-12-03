@@ -1,0 +1,22 @@
+// Les retours à la ligne sont ignorés à l'intérieur de ( ) [ ] { }
+variable total = (
+    1 +
+    2 +
+    3
+)
+variable liste = [
+    1,
+    2,
+]
+ecrire(
+    total,
+    liste[
+        0
+    ],
+)
+si (
+    total > 0
+    et liste.longueur() > 0
+):
+    ecrire("oui")
+fin

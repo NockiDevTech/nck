@@ -1,0 +1,23 @@
+// Classe complète : champs, constantes, méthodes, statique, abstraite, décorée
+classe Forme herite Base:
+    nom: texte
+    constante UNITE = "cm"
+    constante NOMBRES: liste<entier> = [1, 2]
+    abstraite fonction aire() -> reel
+    fonction decrire() -> texte:
+        retourner f"{soi.nom} {soi.aire()} {Forme.UNITE}"
+    fin
+    statique fonction aide() -> texte:
+        retourner "aide"
+    fin
+    @surveiller
+    fonction mesurer() -> entier:
+        retourner 0
+    fin
+    fonction sans_retour(...args: liste<quelconque>):
+        arreter
+    fin
+fin
+
+classe Vide:
+fin

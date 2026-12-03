@@ -1,0 +1,6 @@
+selon 1:
+    cas 1: ecrire(1)
+    sinon:
+        ecrire(2)
+    cas 2: ecrire(3)
+fin

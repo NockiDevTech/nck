@@ -1,0 +1,18 @@
+// Énumérations, sur une ou plusieurs lignes
+enumeration Petit: UN, DEUX fin
+enumeration Grand:
+    ROUGE,
+    VERT,
+    BLEU,
+fin
+
+variable g = Grand.VERT
+ecrire(g, g.nom, g.indice, Grand.valeurs)
+selon g:
+    cas Grand.ROUGE:
+        ecrire("rouge")
+    cas Grand.VERT, Grand.BLEU:
+        ecrire("froid")
+    sinon:
+        ecrire("autre")
+fin

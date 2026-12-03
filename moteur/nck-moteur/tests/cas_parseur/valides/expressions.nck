@@ -1,0 +1,11 @@
+// Précérences et formes d'expressions
+variable a = -3 + +4 * 2 - - -1
+variable b = non vrai ou non faux et vrai
+variable c = 1 + 2 * 3 % 4 / 5
+variable d = 1 .. 10
+variable e = nul ?? "défaut"
+variable f = si a > 0 alors "positif" sinon "négatif"
+variable g = (1 + 2) * (3 - 4)
+ecrire(a, b, c, d, e, f, g)
+variable h = a > 1 et b < 2 ou non c
+ecrire(h, -(a + b) % 2 ?? 0)

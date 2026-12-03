@@ -1,0 +1,35 @@
+// Héritage, constantes, méthodes statiques, `parent`, champ par défaut
+classe Animal:
+    nom: texte
+    constante PATTE = 4
+    fonction parler() -> texte:
+        retourner "..."
+    fin
+    fonction decrire() -> texte:
+        retourner f"{soi.nom} dit {soi.parler()}"
+    fin
+    statique fonction compte() -> entier:
+        retourner 0
+    fin
+fin
+
+classe Chien herite Animal:
+    fonction parler() -> texte:
+        retourner "ouaf"
+    fin
+    fonction decrire() -> texte:
+        retourner parent.decrire() + " (chien)"
+    fin
+fin
+
+classe ChienBavard herite Chien:
+    fonction parler() -> texte:
+        retourner "ouaf !"
+    fin
+fin
+
+variable rex = Chien("Rex")
+ecrire(rex.decrire(), rex.nom, Animal.PATTE, Animal.compte())
+variable bavard = ChienBavard("Minou")
+ecrire(bavard.decrire())
+ecrire(est_un(rex, Animal), est_un(rex, Chien))

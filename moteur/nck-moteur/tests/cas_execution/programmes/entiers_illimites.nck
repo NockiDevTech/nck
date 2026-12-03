@@ -1,0 +1,12 @@
+// Entiers NCK arbitrairement grands : ni débordement, ni float
+variable geant = 123456789012345678901234567890
+variable produit = geant * geant
+ecrire(geant)
+ecrire(produit)
+ecrire(produit / 1000000000)
+ecrire(geant % 1000, -geant, geant + 1)
+variable compte = 1
+pour i dans 1..30:
+    compte = compte * 2
+fin
+ecrire(compte, compte > geant)

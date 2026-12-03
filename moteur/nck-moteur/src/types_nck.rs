@@ -20,17 +20,18 @@
 //! - Les constantes de module Python (`ENTIER`, `LISTE_VIDE`, `TYPES_CLES`, …)
 //!   deviennent des fonctions retournant `&'static Type` (via `OnceLock`) :
 //!   `String` n'est pas constructible en `const`.
-//! - `type_runtime` et `valeur_compatible` opèrent sur des **valeurs d'exécution**
-//!   Python : ils sont différés au paquet P3 (interpréteur), qui portera le type
-//!   `Valeur`. Aucun consommateur P2 ne les importe (le vérificateur ne les
-//!   utilise pas). Leur source Python est reproduite en commentaire en fin de
-//!   fichier pour l'agent P3.
+//! - `type_runtime` et `valeur_compatible` opèrent sur des **valeurs
+//!   d'exécution** (`crate::natifs::Valeur`) : ajoutés au paquet P3 (interpréteur),
+//!   qui en est le premier consommateur. Ils vivent ici, avec le reste du
+//!   système de types ; leur source Python est reproduite sous chaque fonction.
 //! - États pathologiques impossibles depuis le frontend Python (ex. `Type("liste")`
 //!   sans params → `IndexError` en Python) sont traités défensivement en Rust ;
 //!   chaque écart est signalé par un commentaire.
 
 use std::fmt;
 use std::sync::OnceLock;
+
+use crate::natifs::Valeur;
 
 /// Forme d'un `Type` : joue le rôle des sous-classes Python.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -603,78 +604,169 @@ pub fn unifier(a: &Type, b: &Type) -> Type {
     quelconque().clone()
 }
 
-// --------------------------------------------- fonctions différées au P3
+// ------------------------------------------------- runtime (paquet P3)
 //
-// `type_runtime(v)` et `valeur_compatible(v, t)` opèrent sur des valeurs Python
-// à l'exécution. Le type `Valeur` du runtime n'existera qu'au paquet P3
-// (interpréteur + natifs) : ces deux fonctions y seront portées, avec la source
-// Python ci-dessous comme référence (règle R1 — la parité prime).
-//
-// ```python
-// def type_runtime(v: object) -> Type:
-//     """Type NCK d'une valeur Python à l'exécution."""
-//     if v is None:
-//         return NUL
-//     if v is True or v is False:
-//         return BOOLEEN
-//     if isinstance(v, int):
-//         return ENTIER
-//     if isinstance(v, float):
-//         return REEL
-//     if isinstance(v, str):
-//         return TEXTE
-//     if isinstance(v, list):
-//         return liste_de(QUELCONQUE)
-//     if isinstance(v, dict):
-//         return dico_de(QUELCONQUE, QUELCONQUE)
-//     return QUELCONQUE
-//
-//
-// def valeur_compatible(v: object, t: Type) -> bool:
-//     """Vérifie à l'exécution qu'une valeur correspond à un type (contrôle
-//     profond pour les listes)."""
-//     if t == QUELCONQUE:
-//         return True
-//     if est_optionnel(t):
-//         return v is None or valeur_compatible(v, t.params[0])
-//     if isinstance(t, TypeEnum):
-//         return getattr(v, "enum", None) == t.nom and type(v).__name__ == "ValeurEnum"
-//     if t == ENTIER:
-//         return isinstance(v, int) and not isinstance(v, bool)
-//     if t == REEL:
-//         return isinstance(v, (int, float)) and not isinstance(v, bool)
-//     if t == TEXTE:
-//         return isinstance(v, str)
-//     if t == BOOLEEN:
-//         return isinstance(v, bool)
-//     if t in (RIEN, NUL):
-//         return v is None
-//     if est_liste(t):
-//         if not isinstance(v, list):
-//             return False
-//         elem = element_de(t)
-//         if elem == QUELCONQUE:
-//             return True
-//         return all(valeur_compatible(x, elem) for x in v)
-//     if est_dico(t):
-//         if not isinstance(v, dict):
-//             return False
-//         k, val = cle_de(t), valeur_de(t)
-//         if k == QUELCONQUE and val == QUELCONQUE:
-//             return True
-//         return all(valeur_compatible(a, k) and valeur_compatible(b, val)
-//                    for a, b in v.items())
-//     if isinstance(t, TypeFonction):
-//         return callable(v)
-//     if isinstance(t, TypeClasse):
-//         classe = getattr(v, "classe", None)
-//         return classe is not None and (classe.nom == t.nom or t.nom in classe.ancetres)
-//     return True
-// ```
-//
-// Piège majeur pour P3 : en Python `isinstance(True, int)` est **vrai** — d'où
-// les gardes `and not isinstance(v, bool)` dans les tests `ENTIER` et `REEL`
-// (testés avant `BOOLEEN`). Reproduire exactement ces ordres et ces gardes.
+// `type_runtime` et `valeur_compatible` opèrent sur les **valeurs
+// d'exécution** : ils n'ont de sens qu'une fois le type `Valeur` du runtime
+// écrit (paquet P3). Ils vivent ici — avec le reste du système de types — et
+// lisent `crate::natifs::Valeur`. La source Python est rappelée sous chaque
+// fonction (règle R1 : la parité prime).
+
+/// `type_runtime(v)` : type NCK d'une valeur à l'exécution.
+///
+/// ```python
+/// def type_runtime(v: object) -> Type:
+///     if v is None: return NUL
+///     if v is True or v is False: return BOOLEEN
+///     if isinstance(v, int): return ENTIER
+///     if isinstance(v, float): return REEL
+///     if isinstance(v, str): return TEXTE
+///     if isinstance(v, list): return liste_de(QUELCONQUE)
+///     if isinstance(v, dict): return dico_de(QUELCONQUE, QUELCONQUE)
+///     return QUELCONQUE
+/// ```
+///
+/// Les objets, classes, énumérations, modules et fonctions tombent tous dans
+/// `QUELCONQUE` : en Python ils ne sont ni `int`, ni `float`, ni `str`, ni
+/// `list`, ni `dict`.
+pub fn type_runtime(valeur: &Valeur) -> Type {
+    match valeur {
+        Valeur::Nul => nul().clone(),
+        Valeur::Booleen(_) => booleen().clone(),
+        Valeur::Entier(_) => entier().clone(),
+        Valeur::Reel(_) => reel().clone(),
+        Valeur::Texte(_) => texte().clone(),
+        Valeur::Liste(_) => liste_de(quelconque()),
+        Valeur::Dico(_) => dico_de(quelconque(), quelconque()),
+        Valeur::Objet(_)
+        | Valeur::Classe(_)
+        | Valeur::ValeurEnum(_)
+        | Valeur::Enumeration(_)
+        | Valeur::Parent(_)
+        | Valeur::Module(_)
+        | Valeur::Fonction(_) => quelconque().clone(),
+    }
+}
+
+/// `valeur_compatible(v, t)` : une valeur correspond-elle à un type, à
+/// l'exécution ? (contrôle **profond** pour les listes et les dicos).
+///
+/// ```python
+/// def valeur_compatible(v: object, t: Type) -> bool:
+///     if t == QUELCONQUE: return True
+///     if est_optionnel(t): return v is None or valeur_compatible(v, t.params[0])
+///     if isinstance(t, TypeEnum):
+///         return getattr(v, "enum", None) == t.nom and type(v).__name__ == "ValeurEnum"
+///     if t == ENTIER: return isinstance(v, int) and not isinstance(v, bool)
+///     if t == REEL: return isinstance(v, (int, float)) and not isinstance(v, bool)
+///     if t == TEXTE: return isinstance(v, str)
+///     if t == BOOLEEN: return isinstance(v, bool)
+///     if t in (RIEN, NUL): return v is None
+///     if est_liste(t):
+///         if not isinstance(v, list): return False
+///         elem = element_de(t)
+///         if elem == QUELCONQUE: return True
+///         return all(valeur_compatible(x, elem) for x in v)
+///     if est_dico(t):
+///         if not isinstance(v, dict): return False
+///         k, val = cle_de(t), valeur_de(t)
+///         if k == QUELCONQUE and val == QUELCONQUE: return True
+///         return all(valeur_compatible(a, k) and valeur_compatible(b, val)
+///                    for a, b in v.items())
+///     if isinstance(t, TypeFonction): return callable(v)
+///     if isinstance(t, TypeClasse):
+///         classe = getattr(v, "classe", None)
+///         return classe is not None and (classe.nom == t.nom or t.nom in classe.ancetres)
+///     return True
+/// ```
+///
+/// **Ordre et gardes repris à la lettre.** En Python `isinstance(True, int)`
+/// est *vrai* : les tests `ENTIER` et `REEL` viennent donc **après** les
+/// formes simples mais portent la garde `and not isinstance(v, bool)` — d'où
+/// ici `Valeur::Entier`/`Valeur::Reel` refusés pour `BOOLEEN` et inversement,
+/// sans jamais tester `Booleen` dans la branche `ENTIER`.
+pub fn valeur_compatible(valeur: &Valeur, t: &Type) -> bool {
+    if t == quelconque() {
+        return true;
+    }
+    if est_optionnel(t) {
+        return matches!(valeur, Valeur::Nul)
+            || valeur_compatible(valeur, &t.params()[0]);
+    }
+    if t.est_enumeration() {
+        return match valeur {
+            Valeur::ValeurEnum(v) => v.nom_enum == t.nom(),
+            _ => false,
+        };
+    }
+    if t == entier() {
+        return matches!(valeur, Valeur::Entier(_));
+    }
+    if t == reel() {
+        // Python : `isinstance(v, (int, float))` — un entier passe pour un réel.
+        return matches!(valeur, Valeur::Entier(_) | Valeur::Reel(_));
+    }
+    if t == texte() {
+        return matches!(valeur, Valeur::Texte(_));
+    }
+    if t == booleen() {
+        return matches!(valeur, Valeur::Booleen(_));
+    }
+    if t == rien() || t == nul() {
+        return matches!(valeur, Valeur::Nul);
+    }
+    if est_liste(t) {
+        let elements = match valeur {
+            Valeur::Liste(elements) => elements,
+            _ => return false,
+        };
+        let elem = element_de(t);
+        if elem == *quelconque() {
+            return true;
+        }
+        return elements
+            .borrow()
+            .iter()
+            .all(|x| valeur_compatible(x, &elem));
+    }
+    if est_dico(t) {
+        let entrees = match valeur {
+            Valeur::Dico(entrees) => entrees,
+            _ => return false,
+        };
+        let k = cle_de(t);
+        let val = valeur_de(t);
+        if k == *quelconque() && val == *quelconque() {
+            return true;
+        }
+        return entrees
+            .borrow()
+            .iter()
+            .all(|(a, b)| valeur_compatible(a, &k) && valeur_compatible(b, &val));
+    }
+    if t.est_fonction() {
+        // Python : `callable(v)`. Seules les valeurs `Fonction` le sont ici
+        // (les classes et les modules ne sont pas appelables dans NCK).
+        return matches!(valeur, Valeur::Fonction(_));
+    }
+    if t.est_classe() {
+        // Python : `getattr(v, "classe", None)` — un objet **et** le proxy
+        // `parent` portent leur classe ; la classe elle-même (`Valeur::Classe`)
+        // n'a pas d'attribut `classe`.
+        let porteuse = match valeur {
+            Valeur::Objet(objet) => Some(&objet.classe),
+            Valeur::Parent(parent) => Some(&parent.classe),
+            _ => None,
+        };
+        return match porteuse {
+            // Python : `classe.nom == t.nom or t.nom in classe.ancetres` — ce
+            // sont les ancêtres de la classe de la **valeur**, pas ceux du type.
+            Some(classe) => classe.nom == t.nom() || classe.ancetres.iter().any(|a| a == t.nom()),
+            None => false,
+        };
+    }
+    true
+}
 
 // --------------------------------------------------------------- tests
 
@@ -1836,4 +1928,172 @@ fixes: Some("entier?")    },
         ("rien", "rien"),
         ("quelconque", "quelconque"),
     ];
+}
+
+// ---------------------------------------------------------------- runtime (P3)
+
+#[cfg(test)]
+mod tests_runtime {
+    //! Ors **extraits du Python** (`nck/types_nck.py`) : chaque ligne ci-dessous
+    //! a été produite par `type_runtime` / `valeur_compatible` sur le moteur de
+    //! référence, avec les mêmes valeurs (voir `outils/` — la table est figée
+    //! ici pour que `cargo test` suffise).
+
+    use super::*;
+    use crate::interpreteur::Env;
+    use crate::natifs::{
+        ClasseNck, Corps, EnumNck, FonctionNck, ModuleNck, ObjetNck, OrdMap, ParentNck, Valeur,
+        ValeurEnum,
+    };
+    use std::collections::HashMap;
+    use std::rc::Rc;
+
+    fn classe(nom: &str, ancetres: &[&str]) -> Rc<ClasseNck> {
+        Rc::new(ClasseNck {
+            nom: nom.to_string(),
+            ancetres: ancetres.iter().map(|a| a.to_string()).collect(),
+            champs: Vec::new(),
+            types_champs: HashMap::new(),
+            defauts: HashMap::new(),
+            methodes: HashMap::new(),
+            statiques: HashMap::new(),
+            constantes: HashMap::new(),
+            abstraites: Vec::new(),
+            parent: None,
+        })
+    }
+
+    /// Les valeurs d'exécution du corpus, dans le même ordre des deux côtés.
+    fn valeurs() -> Vec<(&'static str, Valeur)> {
+        let personne = classe("Personne", &["Vivant"]);
+        let objet = Rc::new(ObjetNck {
+            classe: personne.clone(),
+            champs: OrdMap::nouveau(),
+        });
+        let classe_personne = personne.clone();
+        let enumeration = Rc::new(EnumNck::nouvelle(
+            "Couleur",
+            &["ROUGE".to_string(), "VERT".to_string()],
+        ));
+        let fonction = Rc::new(FonctionNck {
+            nom: "ecrire".to_string(),
+            arite: -1,
+            arite_min: -1,
+            corps: Corps::Native("ecrire"),
+        });
+        vec![
+            ("None", Valeur::Nul),
+            ("True", Valeur::Booleen(true)),
+            ("False", Valeur::Booleen(false)),
+            ("42", Valeur::Entier(crate::natifs::BigInt::de_i64(42))),
+            ("3.14", Valeur::Reel(3.14)),
+            ("texte", Valeur::Texte("x".to_string())),
+            ("liste vide", Valeur::liste(vec![])),
+            ("liste non vide", Valeur::liste(vec![Valeur::entier(1), Valeur::entier(2)])),
+            ("dico vide", Valeur::Dico(Rc::new(std::cell::RefCell::new(OrdMap::nouveau())))),
+            (
+                "dico non vide",
+                Valeur::dico(vec![(Valeur::Texte("a".into()), Valeur::entier(1))]),
+            ),
+            ("objet", Valeur::Objet(objet.clone())),
+            // (le proxy `parent` porte la même classe que l'objet)
+            ("classe", Valeur::Classe(classe_personne)),
+            (
+                "valeur d'enum",
+                Valeur::ValeurEnum(Rc::new(ValeurEnum {
+                    nom_enum: "Couleur".to_string(),
+                    nom: "ROUGE".to_string(),
+                    indice: 0,
+                })),
+            ),
+            ("enum", Valeur::Enumeration(enumeration)),
+            ("fonction", Valeur::Fonction(fonction)),
+            (
+                "module",
+                Valeur::Module(Rc::new(ModuleNck {
+                    nom: "maths".to_string(),
+                    env: Env::racine(),
+                })),
+            ),
+            (
+                "parent",
+                Valeur::Parent(Rc::new(ParentNck {
+                    objet: objet.clone(),
+                    classe: personne.clone(),
+                })),
+            ),
+        ]
+    }
+
+    /// `type_runtime` : le type NCK de chaque valeur.
+    #[test]
+    fn type_runtime_comme_le_python() {
+        let ors = [
+            ("None", "nul"),
+            ("True", "booleen"),
+            ("False", "booleen"),
+            ("42", "entier"),
+            ("3.14", "reel"),
+            ("texte", "texte"),
+            ("liste vide", "liste<quelconque>"),
+            ("liste non vide", "liste<quelconque>"),
+            ("dico vide", "dico<quelconque, quelconque>"),
+            ("dico non vide", "dico<quelconque, quelconque>"),
+            ("objet", "quelconque"),
+            ("classe", "quelconque"),
+            ("valeur d'enum", "quelconque"),
+            ("enum", "quelconque"),
+            ("fonction", "quelconque"),
+            ("module", "quelconque"),
+            ("parent", "quelconque"),
+        ];
+        let valeurs = valeurs();
+        assert_eq!(ors.len(), valeurs.len());
+        for ((nom, valeur), (_, attente)) in valeurs.iter().zip(ors) {
+            assert_eq!(
+                type_runtime(valeur).to_string(),
+                attente,
+                "type_runtime({})",
+                nom
+            );
+        }
+    }
+
+    /// `valeur_compatible` : la matrice type × valeur, produite par le Python.
+    #[test]
+    fn valeur_compatible_comme_le_python() {
+        // (type, [(valeur, compatible), …]) — ordre des valeurs = `valeurs()`.
+        let matrice: Vec<(&str, Type, &[bool])> = vec![
+            ("entier", entier().clone(), &[false, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false]),
+            ("reel", reel().clone(), &[false, false, false, true, true, false, false, false, false, false, false, false, false, false, false, false, false]),
+            ("texte", texte().clone(), &[false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false, false]),
+            ("booleen", booleen().clone(), &[false, true, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false]),
+            ("rien", rien().clone(), &[true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]),
+            ("nul", nul().clone(), &[true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]),
+            ("quelconque", quelconque().clone(), &[true; 17]),
+            ("liste<?>", liste_vide().clone(), &[false, false, false, false, false, false, true, true, false, false, false, false, false, false, false, false, false]),
+            ("liste<entier>", liste_de(entier()), &[false, false, false, false, false, false, true, true, false, false, false, false, false, false, false, false, false]),
+            ("liste<liste<entier>>", liste_de(&liste_de(entier())), &[false, false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false]),
+            ("dico<?,?>", dico_vide().clone(), &[false, false, false, false, false, false, false, false, true, true, false, false, false, false, false, false, false]),
+            ("dico<entier,texte>", dico_de(entier(), texte()), &[false, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false, false]),
+            ("entier?", optionnel_de(entier()), &[true, false, false, true, false, false, false, false, false, false, false, false, false, false, false, false, false]),
+            ("classe Personne", Type::classe("Personne", vec!["Vivant".to_string()]), &[false, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, true]),
+            ("classe Vivant", Type::classe("Vivant", vec![]), &[false, false, false, false, false, false, false, false, false, false, true, false, false, false, false, false, true]),
+            ("enum Couleur", Type::enumeration("Couleur", vec!["ROUGE".to_string(), "VERT".to_string()]), &[false, false, false, false, false, false, false, false, false, false, false, false, true, false, false, false, false]),
+            ("fonction", Type::fonction(vec![entier().clone()], reel().clone(), -1, false), &[false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, false, false]),
+        ];
+        let valeurs = valeurs();
+        for (nom_type, type_, ors) in matrice {
+            assert_eq!(ors.len(), valeurs.len(), "ligne « {} »", nom_type);
+            for ((nom_valeur, valeur), attendu) in valeurs.iter().zip(ors) {
+                assert_eq!(
+                    valeur_compatible(valeur, &type_),
+                    *attendu,
+                    "valeur_compatible({}, {})",
+                    nom_valeur,
+                    nom_type
+                );
+            }
+        }
+    }
 }

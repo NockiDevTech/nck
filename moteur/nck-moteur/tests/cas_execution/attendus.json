@@ -1,0 +1,271 @@
+{
+ "cas": [
+  {
+   "nom": "bonjour",
+   "fichier": "bonjour",
+   "source": "// Premier programme NCK\nvariable nombre = 20\nsi (nombre > 20): ecrire(\"ton nombre est grand\")\nsinon: ecrire(\"ton nombre est petit ou égal à 20\")\n\nvariable nom: texte = \"Ouaga\"\necrire(\"Bonjour\", nom, \"!\")\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "ton nombre est petit ou égal à 20\nBonjour Ouaga !\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "boucles",
+   "fichier": "boucles",
+   "source": "variable total = 0\npour i dans intervalle(1, 11):\n    si (i % 2 == 0): continuer\n    total += i\nfin\necrire(\"somme des impairs de 1 à 10 :\", total)\n\nvariable fruits: liste<texte> = [\"mangue\", \"banane\", \"papaye\"]\najouter(fruits, \"ananas\")\npour fruit dans fruits:\n    ecrire(\"-\", majuscule(fruit))\nfin\n\nvariable compteur = 0\ntantque (vrai):\n    compteur = compteur + 1\n    si (compteur >= 3): arreter\nfin\necrire(\"compteur =\", compteur, \"| longueur =\", longueur(fruits))\n\npour lettre dans \"nck\": ecrire(lettre)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "somme des impairs de 1 à 10 : 25\n- MANGUE\n- BANANE\n- PAPAYE\n- ANANAS\ncompteur = 3 | longueur = 4\nn\nc\nk\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "classes",
+   "fichier": "classes",
+   "source": "// Programmation orientée objet en NCK\nclasse Personne:\n    nom: texte\n    age: entier = 0                      // valeur par défaut\n\n    fonction saluer() -> texte:\n        retourner \"Bonjour, je suis \" + soi.nom\n    fin\n\n    fonction vieillir(annees: entier):\n        soi.age += annees\n    fin\n\n    fonction valider():                  // appelée automatiquement à la création\n        si (soi.age < 0): verifier(faux, \"l'âge ne peut pas être négatif\")\n    fin\nfin\n\nclasse Etudiant herite Personne:\n    ecole: texte = \"Université de Ouagadougou\"\n\n    fonction saluer() -> texte:          // redéfinition\n        retourner \"Bonjour, je suis \" + soi.nom + \", étudiant à \" + soi.ecole\n    fin\nfin\n\nvariable awa = Personne(\"Awa\", 20)\nvariable ali = Personne(nom = \"Ali\")          // age = 0 par défaut\nvariable issa = Etudiant(\"Issa\", 22, \"ISGE\")\n\nawa.vieillir(1)\necrire(awa)                                   // Personne(nom=\"Awa\", age=21)\necrire(ali.saluer())\necrire(issa.saluer())\n\n// Un Etudiant est aussi une Personne\nvariable groupe: liste<Personne> = [awa, ali, issa]\npour p dans groupe: ecrire(\"-\", p.nom, \"a\", p.age, \"ans\")\n\n// Les erreurs sont détectées à la compilation...\n// awa.nom = 42                 -> Erreur de type : impossible d'affecter un entier à une cible de type texte\n// Personne()                   -> Erreur de type : il manque le(s) champ(s) obligatoire(s) 'nom'\n// ...ou à l'exécution (validation) :\n// Personne(\"X\", -5)            -> Erreur d'exécution : l'âge ne peut pas être négatif\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "Personne(nom=\"Awa\", age=21)\nBonjour, je suis Ali\nBonjour, je suis Issa, étudiant à ISGE\n- Awa a 21 ans\n- Ali a 0 ans\n- Issa a 22 ans\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "confort",
+   "fichier": "confort",
+   "source": "// Textes formatés : f\"...\" avec des expressions entre { }\nvariable nom = \"Awa\"\nvariable age = 20\necrire(f\"Bonjour {nom}, tu auras {age + 1} ans l'année prochaine.\")\necrire(f\"{nom} en majuscules : {majuscule(nom)} ; accolades littérales : {{ok}}\")\n\n// Paramètres par défaut\nfonction saluer(nom: texte, salutation: texte = \"Bonjour\", ponctuation: texte = \"!\") -> texte:\n    retourner f\"{salutation} {nom}{ponctuation}\"\nfin\necrire(saluer(\"Ali\"))\necrire(saluer(\"Ali\", \"Salut\"))\necrire(saluer(\"Ali\", \"Bonsoir\", \"...\"))\n\n// selon / cas : plus lisible qu'une cascade de si/sinon si\nfonction nom_du_jour(n: entier) -> texte:\n    selon (n):\n        cas 1: retourner \"lundi\"\n        cas 2: retourner \"mardi\"\n        cas 3: retourner \"mercredi\"\n        cas 4: retourner \"jeudi\"\n        cas 5: retourner \"vendredi\"\n        cas 6, 7:\n            retourner \"week-end\"\n        sinon:\n            lever f\"jour invalide : {n}\"\n    fin\nfin\npour n dans intervalle(1, 8): ecrire(n, \"->\", nom_du_jour(n))\n\nvariable commande = \"aide\"\nselon (commande):\n    cas \"aide\", \"?\": ecrire(\"Commandes : aide, quitter\")\n    cas \"quitter\": ecrire(\"Au revoir\")\n    sinon: ecrire(f\"commande inconnue : {commande}\")\nfin\n\n// pour avec indice + élément, ou clé + valeur\nvariable fruits = [\"mangue\", \"banane\", \"papaye\"]\npour i, fruit dans fruits: ecrire(f\"{i + 1}. {fruit}\")\n\nvariable stock = {\"mangue\": 12, \"banane\": 0}\npour fruit, quantite dans stock:\n    selon (quantite):\n        cas 0: ecrire(f\"{fruit} : rupture de stock\")\n        sinon: ecrire(f\"{fruit} : {quantite} en stock\")\n    fin\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "Bonjour Awa, tu auras 21 ans l'année prochaine.\nAwa en majuscules : AWA ; accolades littérales : {ok}\nBonjour Ali!\nSalut Ali!\nBonsoir Ali...\n1 -> lundi\n2 -> mardi\n3 -> mercredi\n4 -> jeudi\n5 -> vendredi\n6 -> week-end\n7 -> week-end\nCommandes : aide, quitter\n1. mangue\n2. banane\n3. papaye\nmangue : 12 en stock\nbanane : rupture de stock\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "confort2",
+   "fichier": "confort2",
+   "source": "// Confort 2 : énumérations, notation méthode, si…alors…sinon, affectation multiple, textes multi-lignes\nenumeration Couleur: ROUGE, VERT, BLEU fin\n\nfonction decrire(c: Couleur) -> texte:\n    selon c:\n        cas Couleur.ROUGE: retourner \"chaud\"\n        cas Couleur.VERT, Couleur.BLEU: retourner \"froid\"\n    fin\nfin\nvariable c = Couleur.VERT\necrire(c, c.nom, c.indice, decrire(c), Couleur.valeurs, c == Couleur.VERT, Couleur.ROUGE < Couleur.BLEU)\nvariable prix: dico<Couleur, entier> = {Couleur.ROUGE: 10}\necrire(prix[Couleur.ROUGE])\n\nvariable nombres = [3, 1, 2]\nnombres.ajouter(5)\necrire(nombres.longueur(), nombres.trier(), nombres.filtrer(fonction(x): x > 1).appliquer(fonction(x): x * 10))\necrire(\"bonjour\".majuscule(), \" a-b \".nettoyer().decouper(\"-\"), [1, 2].joindre(\", \"))\nvariable d = {\"a\": 1}\necrire(d.cles(), d.obtenir(\"b\") ?? 0, 3.7.arrondir(), (-4).absolu())\n\nvariable a, b = 1, \"deux\"\na, b = 2, \"trois\"\necrire(a, b)\nvariable x, y = 1, 2\nx, y = y, x\necrire(x, y)\nfonction minmax(l: liste<entier>) -> liste<entier>:\n    retourner l.minimum(), l.maximum()\nfin\nvariable mini, maxi = minmax([4, 9, 2])\necrire(mini + maxi)\n\nvariable age = 20\nvariable statut = si age >= 18 alors \"majeur\" sinon \"mineur\"\necrire(statut, si age > 50 alors 1 sinon 0)\n\nvariable poeme = \"\"\"\n    Bonjour,\n      le monde !\n    Fin.\"\"\"\necrire(poeme)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "Couleur.VERT VERT 1 froid [Couleur.ROUGE, Couleur.VERT, Couleur.BLEU] vrai vrai\n10\n4 [1, 2, 3, 5] [30, 20, 50]\nBONJOUR [\"a\", \"b\"] 1, 2\n[\"a\"] 0 4 4\n2 trois\n2 1\n11\nmajeur 0\nBonjour,\n  le monde !\nFin.\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "devine",
+   "fichier": "devine",
+   "source": "// Jeu : devine le nombre\nconstante secret = aleatoire(1, 100)\nvariable essais = 0\nvariable trouve = faux\n\necrire(\"Je pense à un nombre entre 1 et 100.\")\ntantque (non trouve):\n    variable reponse = lire(\"Ta proposition ? \")\n    si (reponse == \"\"): arreter\n    variable n = entier(reponse)\n    essais += 1\n    si (n < secret): ecrire(\"Plus grand !\")\n    sinon si (n > secret): ecrire(\"Plus petit !\")\n    sinon:\n        trouve = vrai\n        ecrire(\"Bravo ! Trouvé en\", essais, \"essai(s).\")\n    fin\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "Je pense à un nombre entre 1 et 100.\nTa proposition ? ",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "dictionnaires",
+   "fichier": "dictionnaires",
+   "source": "// Dictionnaires : associations clé -> valeur\nvariable ages: dico<texte, entier> = {\"Awa\": 20, \"Ali\": 25}\nages[\"Issa\"] = 22                      // ajout\nages[\"Awa\"] += 1                       // modification\n\necrire(ages)                           // {\"Awa\": 21, \"Ali\": 25, \"Issa\": 22}\necrire(\"Ali a\", ages[\"Ali\"], \"ans\")\necrire(\"taille :\", longueur(ages), \"| contient Awa ?\", contient(ages, \"Awa\"))\n\npour nom dans ages:                    // parcourt les clés\n    ecrire(\"-\", nom, \"->\", ages[nom])\nfin\n\necrire(cles(ages), valeurs(ages), somme(valeurs(ages)))\necrire(obtenir(ages, \"Zoe\", 0))        // valeur par défaut si la clé n'existe pas\necrire(retirer(ages, \"Ali\"), ages)\n\n// Compter des mots (type déduit : dico<texte, entier>)\nvariable compte = {}\npour mot dans decouper(\"le chat et le chien et le rat\"):\n    compte[mot] = obtenir(compte, mot, 0) + 1\nfin\necrire(compte)\n\n// Clés entières et valeurs complexes\nvariable classes: dico<entier, liste<texte>> = {6: [\"Awa\"], 5: []}\najouter(classes[6], \"Ali\")\necrire(classes, fusionner({1: [\"a\"]}, classes))\n\n// Erreurs détectées à la compilation :\n// ages[3]                     -> la clé doit être un texte, mais c'est un entier\n// ages[\"X\"] = \"vingt\"         -> impossible d'affecter un texte à une cible de type entier\n// Et à l'exécution :\n// ecrire(ages[\"Zoe\"])         -> clé \"Zoe\" introuvable dans le dictionnaire\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "{\"Awa\": 21, \"Ali\": 25, \"Issa\": 22}\nAli a 25 ans\ntaille : 3 | contient Awa ? vrai\n- Awa -> 21\n- Ali -> 25\n- Issa -> 22\n[\"Awa\", \"Ali\", \"Issa\"] [21, 25, 22] 68\n0\n25 {\"Awa\": 21, \"Issa\": 22}\n{\"le\": 3, \"chat\": 1, \"et\": 2, \"chien\": 1, \"rat\": 1}\n{6: [\"Awa\", \"Ali\"], 5: []} {1: [\"a\"], 6: [\"Awa\", \"Ali\"], 5: []}\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "erreurs",
+   "fichier": "erreurs",
+   "source": "// Gestion des erreurs : essayer / attraper / enfin / lever\n\nfonction diviser(a: entier, b: entier) -> reel:\n    si (b == 0): lever \"division de \" + texte(a) + \" par zéro impossible\"\n    retourner a / b\nfin\n\nessayer:\n    ecrire(diviser(10, 2))\n    ecrire(diviser(1, 0))\n    ecrire(\"jamais affiché\")\nattraper e:\n    ecrire(\"Problème :\", e.message)\nenfin:\n    ecrire(\"(nettoyage)\")\nfin\n\n// Les erreurs d'exécution du langage sont aussi attrapables\nessayer:\n    variable l = [1, 2, 3]\n    ecrire(l[10])\nattraper e:\n    ecrire(\"Attrapée :\", e.message)\nfin\n\n// Ses propres classes d'erreur, avec des champs supplémentaires\nclasse ErreurSolde herite Erreur:\n    manque: entier\nfin\n\nclasse Compte:\n    solde: entier = 0\n\n    fonction retirer(montant: entier):\n        si (montant > soi.solde): lever ErreurSolde(\"solde insuffisant\", montant - soi.solde)\n        soi.solde -= montant\n    fin\nfin\n\nvariable c = Compte(100)\nessayer:\n    c.retirer(30)\n    c.retirer(100)\nattraper ErreurSolde e:                 // n'attrape que ce type d'erreur\n    ecrire(e.message, \"- il manque\", e.manque, \"F\")\nattraper e:\n    ecrire(\"autre erreur :\", e.message)\nfin\necrire(\"solde final :\", c.solde)\n\n// Une erreur non attrapée arrête le programme avec un message clair :\n// lever ErreurSolde(\"plus rien\", 10)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "5.0\nProblème : division de 1 par zéro impossible\n(nettoyage)\nAttrapée : index 10 hors limites (la liste a 3 élément(s))\nsolde insuffisant - il manque 30 F\nsolde final : 70\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "fonctions",
+   "fichier": "fonctions",
+   "source": "fonction additionner(a: entier, b: entier) -> entier:\n    retourner a + b\nfin\n\nfonction factorielle(n: entier) -> entier:\n    si (n <= 1): retourner 1\n    retourner n * factorielle(n - 1)\nfin\n\nfonction saluer(nom: texte):\n    ecrire(\"Salut \" + nom + \" !\")\nfin\n\necrire(additionner(2, 3))\necrire(\"5! =\", factorielle(5))\nsaluer(\"Awa\")\n\n// Les fonctions sont des valeurs\nvariable f: fonction<entier, entier, entier> = additionner\necrire(f(10, 5))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "5\n5! = 120\nSalut Awa !\n15\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "fonctions_anonymes",
+   "fichier": "fonctions_anonymes",
+   "source": "// Fonctions anonymes, fonctions de listes, types optionnels (texte?, ??), plages (a..b)\nvariable nombres = [1, 2, 3, 4, 5, 6]\necrire(appliquer(nombres, fonction(x): x * 2))\necrire(filtrer(nombres, fonction(x): x % 2 == 0))\necrire(reduire(nombres, fonction(acc, x): acc + x, 0))\necrire(trouver(nombres, fonction(x): x > 4))\necrire(tous(nombres, fonction(x): x > 0), au_moins_un(nombres, fonction(x): x > 10))\nchaque([\"a\", \"b\"], fonction(s): ecrire(\"->\", s))\nvariable double = fonction(x: entier) -> entier: retourner x * 2\necrire(double(21))\nvariable somme = fonction(a: entier, b: entier):\n    variable r = a + b\n    retourner r\nfin\necrire(somme(1, 2))\nfonction appliquer2(f: fonction<texte, texte>, s: texte) -> texte: retourner f(s)\necrire(appliquer2(fonction(s): majuscule(s), \"ok\"))\n\npour i dans 0..3:\n    ecrire(i)\nfin\n\nvariable prenom: texte? = nul\necrire(prenom ?? \"inconnu\")\nprenom = \"Awa\"\nsi prenom != nul:\n    ecrire(longueur(prenom))\nfin\nfonction saluer(nom: texte?) -> texte:\n    si nom == nul:\n        retourner \"Bonjour !\"\n    fin\n    retourner \"Bonjour \" + nom\nfin\necrire(saluer(nul), saluer(\"Issa\"))\nvariable ages = {\"awa\": 30}\nvariable a = obtenir(ages, \"issa\")\necrire(a, a ?? 0)\nvariable t = trouver([\"x\", \"yy\"], fonction(s): longueur(s) == 2)\necrire(t)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "[2, 4, 6, 8, 10, 12]\n[2, 4, 6]\n21\n5\nvrai faux\n-> a\n-> b\n42\n3\nOK\n0\n1\n2\ninconnu\n3\nBonjour ! Bonjour Issa\nnul 0\nyy\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "poo_avancee",
+   "fichier": "poo_avancee",
+   "source": "// POO avancée : parent, statique, constante, privé, abstraite, est_un, opérateurs, décorateurs, ...args\nclasse Forme:\n    nom: texte\n    constante UNITE = \"cm\"\n    abstraite fonction aire() -> reel\n    fonction decrire() -> texte:\n        retourner f\"{soi.nom} : {soi.aire()} {Forme.UNITE}\"\n    fin\n    statique fonction aide() -> texte:\n        retourner \"Une forme a une aire\"\n    fin\nfin\n\nclasse Carre herite Forme:\n    cote: reel\n    fonction aire() -> reel:\n        retourner soi.cote * soi.cote\n    fin\n    fonction decrire() -> texte:\n        retourner \"[carré] \" + parent.decrire()\n    fin\nfin\n\nclasse Compte:\n    _solde: entier = 0\n    fonction deposer(montant: entier):\n        soi._solde = soi._solde + montant\n    fin\n    fonction solde() -> entier:\n        retourner soi._solde\n    fin\nfin\n\nclasse Vecteur:\n    x: reel\n    y: reel\n    fonction plus(autre: Vecteur) -> Vecteur:\n        retourner Vecteur(soi.x + autre.x, soi.y + autre.y)\n    fin\n    fonction fois(k: reel) -> Vecteur:\n        retourner Vecteur(soi.x * k, soi.y * k)\n    fin\n    fonction egal(autre: Vecteur) -> booleen:\n        retourner soi.x == autre.x et soi.y == autre.y\n    fin\n    fonction inferieur(autre: Vecteur) -> booleen:\n        retourner soi.x * soi.x + soi.y * soi.y < autre.x * autre.x + autre.y * autre.y\n    fin\n    fonction texte() -> texte:\n        retourner f\"({soi.x}, {soi.y})\"\n    fin\nfin\n\nvariable c = Carre(\"petit\", 2.0)\necrire(c.decrire())\necrire(Forme.aide())\necrire(Carre.UNITE)\necrire(est_un(c, Forme), est_un(c, Compte))\n\nvariable cpt = Compte()\ncpt.deposer(50)\necrire(cpt.solde())\n\nvariable v = Vecteur(1.0, 2.0) + Vecteur(3.0, 4.0)\necrire(v, v * 2.0, v == Vecteur(4.0, 6.0), Vecteur(1.0, 1.0) < v, v > Vecteur(0.0, 0.0))\necrire(trier([Vecteur(5.0, 5.0), Vecteur(1.0, 0.0), Vecteur(2.0, 2.0)]))\n\nfonction chrono(f: fonction<liste<entier>, entier>) -> fonction<liste<entier>, entier>:\n    fonction enveloppe(...args: liste<entier>) -> entier:\n        ecrire(\"appel avec\", args)\n        retourner f(...args)\n    fin\n    retourner enveloppe\nfin\n\n@chrono\nfonction somme(...nombres: liste<entier>) -> entier:\n    variable total = 0\n    pour n dans nombres:\n        total = total + n\n    fin\n    retourner total\nfin\n\necrire(somme(1, 2, 3))\nvariable l = [4, 5]\necrire(somme(0, ...l))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "[carré] petit : 4.0 cm\nUne forme a une aire\ncm\nvrai faux\n50\n(4.0, 6.0) (8.0, 12.0) vrai vrai vrai\n[(1.0, 0.0), (2.0, 2.0), (5.0, 5.0)]\nappel avec [1, 2, 3]\n6\nappel avec [0, 4, 5]\n9\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "types",
+   "fichier": "types",
+   "source": "/* NCK est typé statiquement : les erreurs sont détectées AVANT l'exécution. */\nvariable age: entier = 25\nvariable prix: reel = 19.99\nvariable actif: booleen = vrai\nvariable notes: liste<reel> = [12.5, 15, 9]\nconstante PI = 3.14159\n\n// Inférence : pas besoin d'écrire le type\nvariable message = \"âge : \" + texte(age)\necrire(message)\necrire(\"moyenne :\", somme(notes) / longueur(notes))\necrire(\"type de prix :\", type_de(prix))\n\n// `quelconque` accepte tout, et la vérification se fait alors à l'exécution\nvariable n_importe: quelconque = \"texte\"\nn_importe = 42\necrire(n_importe + 1)\n\n// Décommentez pour voir une erreur de type à la compilation :\n// age = \"vingt-cinq\"\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "âge : 25\nmoyenne : 12.166666666666666\ntype de prix : reel\n43\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "boucles_imbriquees",
+   "fichier": "boucles_imbriquees",
+   "source": "// arreter et continuer à travers des boucles imbriquées\nvariable total = 0\npour i dans 1..4:\n    pour j dans 1..4:\n        si j == 2: continuer\n        si i == 3: arreter\n        total += i * j\n    fin\nfin\necrire(total)\nvariable n = 0\ntantque vrai:\n    n += 1\n    si n > 5: arreter\n    si n % 2 == 0: continuer\n    ecrire(n)\nfin\necrire(n)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "12\n1\n3\n5\n6\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "classes_heritage",
+   "fichier": "classes_heritage",
+   "source": "// Héritage, constantes, méthodes statiques, `parent`, champ par défaut\nclasse Animal:\n    nom: texte\n    constante PATTE = 4\n    fonction parler() -> texte:\n        retourner \"...\"\n    fin\n    fonction decrire() -> texte:\n        retourner f\"{soi.nom} dit {soi.parler()}\"\n    fin\n    statique fonction compte() -> entier:\n        retourner 0\n    fin\nfin\n\nclasse Chien herite Animal:\n    fonction parler() -> texte:\n        retourner \"ouaf\"\n    fin\n    fonction decrire() -> texte:\n        retourner parent.decrire() + \" (chien)\"\n    fin\nfin\n\nclasse ChienBavard herite Chien:\n    fonction parler() -> texte:\n        retourner \"ouaf !\"\n    fin\nfin\n\nvariable rex = Chien(\"Rex\")\necrire(rex.decrire(), rex.nom, Animal.PATTE, Animal.compte())\nvariable bavard = ChienBavard(\"Minou\")\necrire(bavard.decrire())\necrire(est_un(rex, Animal), est_un(rex, Chien))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "Rex dit ouaf (chien) Rex 4 0\nMinou dit ouaf ! (chien)\nvrai vrai\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "dicos_et_listes",
+   "fichier": "dicos_et_listes",
+   "source": "// Dictionnaires (ordre d'insertion), listes, méthodes\nvariable ages: dico<texte, entier> = {\"awa\": 30, \"issa\": 25, \"zed\": 41}\nages[\"mina\"] = 19\nages[\"awa\"] += 1\necrire(ages, cles(ages), valeurs(ages))\necrire(obtenir(ages, \"awa\"), obtenir(ages, \"inconnu\", 0), contient(ages, \"zed\"))\necrire(retirer(ages, \"issa\"), ages)\nvariable nombres = [5, 3, 9, 1]\necrire(nombres.trier(), nombres.minimum(), nombres.maximum())\nnombres.ajouter(7)\necrire(nombres.appliquer(fonction(x: entier) -> entier: x * 2))\necrire(nombres.filtrer(fonction(x: entier) -> booleen: x > 4))\necrire(nombres.reduire(fonction(a: entier, b: entier) -> entier: a + b, 0))\nvariable phrase = \"bonjour, le monde\"\necrire(phrase.majuscule(), phrase.nettoyer(), phrase.decouper(\" \"), phrase.contient(\"monde\"))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "{\"awa\": 31, \"issa\": 25, \"zed\": 41, \"mina\": 19} [\"awa\", \"issa\", \"zed\", \"mina\"] [31, 25, 41, 19]\n31 0 vrai\n25 {\"awa\": 31, \"zed\": 41, \"mina\": 19}\n[1, 3, 5, 9] 1 9\n[10, 6, 18, 2, 14]\n[5, 9, 7]\n25\nBONJOUR, LE MONDE bonjour, le monde [\"bonjour,\", \"le\", \"monde\"] vrai\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "entiers_illimites",
+   "fichier": "entiers_illimites",
+   "source": "// Entiers NCK arbitrairement grands : ni débordement, ni float\nvariable geant = 123456789012345678901234567890\nvariable produit = geant * geant\necrire(geant)\necrire(produit)\necrire(produit / 1000000000)\necrire(geant % 1000, -geant, geant + 1)\nvariable compte = 1\npour i dans 1..30:\n    compte = compte * 2\nfin\necrire(compte, compte > geant)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "123456789012345678901234567890\n15241578753238836750495351562536198787501905199875019052100\n1.5241578753238838e+49\n890 -123456789012345678901234567890 123456789012345678901234567891\n536870912 faux\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  },
+  {
+   "nom": "erreur_execution",
+   "fichier": "erreur_execution",
+   "source": "// Erreur d'exécution non attrapée : espèce, message et position\nvariable nombres = [1, 2, 3]\necrire(nombres[10])\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurExecution",
+    "message": "index 10 hors limites (la liste a 3 élément(s))",
+    "ligne": 3,
+    "colonne": 16
+   }
+  },
+  {
+   "nom": "erreur_lexicale",
+   "fichier": "erreur_lexicale",
+   "source": "// Erreur lexicale : chaîne non fermée\nvariable message = \"non fermé\necrire(message)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurLexicale",
+    "message": "chaîne de caractères non fermée",
+    "ligne": 2,
+    "colonne": 20
+   }
+  },
+  {
+   "nom": "erreur_non_attrapee",
+   "fichier": "erreur_non_attrapee",
+   "source": "// Une erreur attrapée puis relancée n'est plus attrapée : elle remonte\nfonction diviser(a: entier, b: entier) -> reel:\n    si (b == 0): lever \"division par zéro impossible\"\n    retourner a / b\nfin\n\nessayer:\n    ecrire(diviser(1, 0))\nattraper e:\n    ecrire(\"attrapée :\", e.message)\n    lever e\nfin\necrire(\"jamais atteint\")\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "attrapée : division par zéro impossible\n",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurExecution",
+    "message": "erreur non attrapée : division par zéro impossible",
+    "ligne": 11,
+    "colonne": 5
+   }
+  },
+  {
+   "nom": "erreur_syntaxe",
+   "fichier": "erreur_syntaxe",
+   "source": "// Erreur de syntaxe : bloc non fermé\nsi vrai:\n    ecrire(\"oui\")\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurSyntaxe",
+    "message": "'fin' attendu pour fermer le bloc commencé ligne 2",
+    "ligne": 4,
+    "colonne": 1
+   }
+  },
+  {
+   "nom": "erreur_type",
+   "fichier": "erreur_type",
+   "source": "// Erreur de type (lever du vérificateur, avant exécution)\nvariable age: entier = \"trente\"\necrire(age)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'age' est de type entier, mais reçoit un texte",
+    "ligne": 2,
+    "colonne": 24
+   }
+  },
+  {
+   "nom": "fonctions_avancees",
+   "fichier": "fonctions_avancees",
+   "source": "// Fonctions comme valeurs, décorateurs, étallement, arguments nommés\nfonction identite(x: quelconque) -> quelconque:\n    retourner x\nfin\n\nfonction triple(f: fonction<entier, entier>) -> fonction<entier, entier>:\n    retourner fonction(x: entier) -> entier: f(f(x))\nfin\n\n@identite\nfonction double(x: entier) -> entier:\n    retourner x * 2\nfin\n\nvariable au_carre = fonction(x: entier) -> entier: x * x\necrire(triple(au_carre)(3), identite(\"ok\"), double(21))\n\nfonction somme(...nombres: liste<entier>) -> entier:\n    variable total = 0\n    pour n dans nombres:\n        total += n\n    fin\n    retourner total\nfin\n\nvariable liste = [1, 2, 3]\necrire(somme(...liste), somme(4, 5, ...liste))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "81 ok 42\n6 15\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null
+  }
+ ]
+}
