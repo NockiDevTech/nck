@@ -496,3 +496,145 @@ fn entree_transmise_au_programme() {
     // reproductibilité du corpus ne dépend pas de cette épreuve.
     assert!(corpus().iter().all(|c| c.entree.is_empty()));
 }
+// --------------------------------------------------------------------------
+// Des cas écrits à la main, en plus du corpus généré : ils gardent les pièges
+// que le moteur Python a mis du temps à régler.
+// --------------------------------------------------------------------------
+
+#[test]
+fn divisions_et_signes_au_fil_de_leau() {
+    // `/` est **réelle** (le réel est le résultat le plus précis),
+    // `division_entiere` est euclidienne et `%` suit le **diviseur** — c'est
+    // le Python qui fait foi. (`//` n'existe pas : c'est un commentaire.)
+    let (stdout, _, code) = executer(
+        "\
+ecrire(7 / 2)
+ecrire(division_entiere(7, 2))
+ecrire(division_entiere(-7, 2))
+ecrire(7 % 3)
+ecrire(-7 % 3)
+ecrire(7 % -3)
+ecrire(puissance(10, 20))
+ecrire(1 / 3)
+",
+    );
+    assert_eq!(code, 0, "sortie : {stdout}");
+    assert_eq!(
+        stdout,
+        "3.5\n3\n-3\n1\n2\n-2\n100000000000000000000\n0.3333333333333333\n",
+        "sortie obtenue : {stdout}"
+    );
+}
+
+#[test]
+fn comparaison_par_operateur_des_objets() {
+    // `a > b` interroge l'objet de **droite** : c'est l'ordre du Python, et
+    // `confort.nck` en dépend.
+    let (stdout, _, code) = executer(
+        "\
+classe Point:
+    x: entier
+    y: entier
+
+    fonction inferieur(autre: Point) -> booleen:
+        retourner (autre.x > soi.x) ou (autre.x == soi.x et autre.y > soi.y)
+    fin
+fin
+
+variable a = Point(x = 4, y = 6)
+variable b = Point(x = 0, y = 0)
+ecrire(a > b)
+ecrire(a >= b)
+ecrire(b < a)
+",
+    );
+    assert_eq!(code, 0, "sortie d'erreur : {stdout}");
+    assert_eq!(stdout, "vrai\nvrai\nvrai\n", "sortie obtenue : {stdout}");
+}
+
+#[test]
+fn arguments_par_defaut_appliques_aux_derniers_parametres() {
+    // Le Python découpe `defauts[len(args) - min:]` : les défauts sont les
+    // **derniers** paramètres.
+    let (stdout, _, code) = executer(
+        r#"fonction saluer(nom: texte, salutation: texte = "Bonjour") -> texte:
+    retourner salutation + " " + nom
+fin
+
+ecrire(saluer("Ali"))
+ecrire(saluer("Ali", "Salut"))
+"#,
+    );
+    assert_eq!(code, 0, "sortie d'erreur : {stdout}");
+    assert_eq!(
+        stdout,
+        "Bonjour Ali\nSalut Ali\n",
+        "sortie obtenue : {stdout}"
+    );
+}
+
+#[test]
+fn heritage_et_methode_du_parent() {
+    // `parent.methode()` ne doit pas se rappeler indéfiniment : le Rust
+    // empilait l'objet deux fois, d'où un débordement de pile.
+    let (stdout, _, code) = executer(
+        r#"classe Forme:
+    nom: texte
+
+    fonction decrire() -> texte:
+        retourner "forme " + soi.nom
+    fin
+fin
+
+classe Carree herite Forme:
+    fonction decrire() -> texte:
+        retourner "carré de " + parent.decrire()
+    fin
+fin
+
+ecrire(Carree("A").decrire())
+"#,
+    );
+    assert_eq!(code, 0, "sortie d'erreur : {stdout}");
+    assert_eq!(stdout, "carré de forme A\n", "sortie obtenue : {stdout}");
+}
+
+#[test]
+fn quitter_definit_le_code_de_sortie() {
+    assert_eq!(
+        interpreteur::executer_source_avec_arguments(
+            "ecrire(\"avant\")\nquitter(3)\necrire(\"jamais\")\n",
+            "<test>",
+            &[]
+        )
+        .expect("quitter est un signal"),
+        Some(3)
+    );
+}
+
+/// Exécute [`source`] dans un fichier temporaire et rend
+/// `(sortie standard, sortie d'erreur, code de sortie)` — le chemin complet,
+/// celui de la CLI.
+fn executer(source: &str) -> (String, String, i64) {
+    let fichier = std::env::temp_dir().join(format!(
+        "port-interpretation-{:x}.nck",
+        {
+            let mut h = 0xcbf29ce484222325u64;
+            for octet in source.as_bytes() {
+                h = (h ^ u64::from(*octet)).wrapping_mul(0x100000001b3);
+            }
+            h
+        }
+    ));
+    std::fs::write(&fichier, source).expect("écriture du fichier temporaire");
+    let sortie = std::process::Command::new(env!("CARGO_BIN_EXE_nck-exec"))
+        .arg(&fichier)
+        .output()
+        .expect("exécution du binaire");
+    let _ = std::fs::remove_file(&fichier);
+    (
+        String::from_utf8_lossy(&sortie.stdout).to_string(),
+        String::from_utf8_lossy(&sortie.stderr).to_string(),
+        sortie.status.code().unwrap_or(-1) as i64,
+    )
+}
