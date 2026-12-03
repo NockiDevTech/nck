@@ -1,81 +1,83 @@
 # Moteur NCK en Rust (`moteur/`)
 
-Réécriture **progressive** du moteur NCK, de Python (`../nck/*.py`) vers Rust.
-Le moteur Python reste la **référence de comportement** : chaque module porté en
-Rust doit produire exactement les mêmes jetons, valeurs, positions et messages
-d'erreur.
+Réécriture **progressive** du moteur NCK, de Python (`../nck/*.py`) vers Rust :
+moteur natif rapide, exécutable autonome sans Python embarqué (la roadmap
+appelait ça « moteur C reporté », repris ici en Rust avec sécurité mémoire).
+
+> ## 📘 Pour l'agent IA qui continue : lire [`PLAN.md`](PLAN.md)
+> C'est le document de passation : règles non négociables, paquets de travail
+> avec **propriété exclusive des fichiers** (zéro conflit au merge), contrats
+> gelés, critères d'acceptation, ordre de merge. Le présent README ne donne que
+> l'essentiel.
+
+## État — paquet P0 (socle) terminé
+
+- `src/erreurs.rs` ← `nck/erreurs.py` (espèces d'erreurs, `formater` avec
+  extrait de source, `splitlines` équivalent Python)
+- `src/lexeur.rs` ← `nck/lexeur.py` (34 mots-clés, opérateurs gloutons,
+  nombres/chaînes/échappements/multi-lignes déindentés/textes formatés `f"…"`,
+  commentaires) — messages et positions identiques au Python
+- `src/arbre.rs` ← `nck/arbre.py` — **contrat AST partagé, gelé** (structs
+  miroir, énums exhaustifs `Expr`/`Instr`, `ValeurLitteral`, trait `Positionne`)
+- 12 stubs documentés (parseur, types_nck, verificateur, interpreteur, natifs,
+  cli, modules, paquets, analyse, serveur, gui, documentation) : chaque stub
+  indique son paquet possesseur
+- Binaire de debug `nck-jetons` (dump JSON des jetons)
+- **45 tests** verts (unitaires + intégration sur fixtures `tests/cas/`)
+- Parité en live : `outils/parity_lexeur.py` → **34/34 fichiers identiques**
+
+Paquets suivants : P1 parseur → P2 types+vérificateur → P3 interpréteur+natifs
+→ P4 CLI → P5 modules+paquets → P6 serveur d'analyse → P7 GUI+doc.
+Détail complet, contrats et pièges : [`PLAN.md`](PLAN.md).
 
 ## Règle d'or : la parité
 
-- `outils/parity_lexeur.py` compare **en live** les deux implémentations sur tous
-  les fichiers `.nck` du dépôt (`exemples/` + `tests/cas/`) : jetons, valeurs,
-  lignes, colonnes, messages d'erreur. `PARITÉ OK : 34/34` est l'état actuel.
-- Chaque étape ajoute son script de parité (ex futur : `parity_parseur.py`).
-- Les or sont extraits du Python puis verrouillés dans les tests Rust
-  (`cargo test`).
-
-## Plan par étapes
-
-| Étape | Python d'origine | Rust | État |
-|-------|------------------|------|------|
-| 1 | `erreurs.py`, `lexeur.py` | `erreurs`, `lexeur` | ✅ terminé |
-| 2 | `arbre.py`, `parseur.py` | `arbre`, `parseur` | ⏳ suivante |
-| 3 | `types_nck.py`, `verificateur.py` | `types_nck`, `verificateur` | à venir |
-| 4 | `interpreteur.py`, `natifs.py` | `interpreteur`, `natifs` | à venir |
-| 5 | `cli.py` ( REPL, commandes) | binaire `nck` | à venir |
-| 6 | `modules.py`, `paquets.py` | `modules`, `paquets` | à venir |
-| 7 | `analyse.py`, `serveur.py` (LSP) | `analyse` | à venir |
-| 8 | `gui.py` (Tkinter) | à décider (FFI ou autre toolkit) | à venir |
-
-Ce que la roadmap appelle « réécriture du moteur en C (reportée) » se fait ici
-en Rust : même intention (moteur natif rapide, exécutable autonome sans Python
-embarqué), avec en plus la sécurité mémoire sans ramasse-miettes.
-
-## Conventions
-
-- **Noms français** pour les concepts du domaine (`Jeton`, `Genre`, `MotCle`…),
-  comme le code Python ; conventions Rust par ailleurs (camelCase, `Result`,…).
-- **Aucune dépendance externe** pour l'instant : uniquement la bibliothèque
-  standard (le moteur Python n'a non plus aucune dépendance d'exécution ; et
-  crates.io peut être inatteignable depuis l'environnement de développement).
-- Positions (ligne, colonne) **toujours 1-based et en caractères** (comme les
-  indices Python sur `str`, pas des octets UTF-8).
-- Les entiers NCK sont illimités : à cette étape ils sont stockés en texte
-  décimal normalisé (`"007"` → `"7"`). L'arithmétique arbitrairement grande
-  (type `Entier` dédié) viendra à l'étape interpréteur.
-- Messages d'erreur **octet pour octet** identiques au Python (accents compris).
+Le moteur Python est la **référence gelée** : mêmes jetons, valeurs, positions
+(en caractères, 1-based), messages d'erreur octet pour octet. Chaque paquet
+livre son script de parité Python/Rust en live (`outils/parity_*.py`) et ses
+tests ; les or sont extraits du Python puis verrouillés côté Rust.
 
 ## Construire et tester
 
 ```bash
 cd moteur
-cargo build
-cargo test                                  # unitaires + fixtures
-cd .. && python3 outils/parity_lexeur.py    # parité Python == Rust en live
+cargo build          # 0 erreur, 0 warning exigés
+cargo test           # 45 tests à l'état P0 (plus au fil des paquets)
+cd .. && python3 outils/parity_lexeur.py
 ```
 
 Développé avec rustc 1.88.0 (édition 2021) ; toute version ≥ 1.70 convient.
+**Zéro dépendance externe** (contrainte d'environnement : crates.io
+inaccessible — voir PLAN.md R3).
 
-### Environnement de développement restreint (sandbox Arena)
+### Toolchain en environnement restreint (sandbox Arena)
 
 Quand `static.rust-lang.org`/`crates.io` sont inaccessibles mais que
-`registry.npmjs.org` l'est, la toolchain officielle peut être récupérée via les
-paquets npm qui redistribuent les composants Rust :
-
-```bash
-# pour chaque composant (rustc, cargo, rust-std) :
-curl -sL -o X.tgz https://registry.npmjs.org/@rustbin/<composant>-<version>-<cible>/-/<...>.tgz
-tar xzf X.tgz   # puis fusionner package/<composant>/ et package/<composant>-<cible>/ dans un même préfixe
-```
-
-Le préfixe obtenu contient `bin/rustc`, `bin/cargo`, `lib/rustlib/<cible>/…`.
-Ajoutez `bin/` au PATH (ou des liens dans `/usr/local/bin`).
+`registry.npmjs.org` l'est, les composants officiels Rust sont redistribués par
+les paquets npm `@rustbin/rustc-1.88.0-x86_64-unknown-linux-gnu`,
+`@rustbin/cargo-1.88.0-x86_64-unknown-linux-gnu` et
+`@rustbin/rust-std-1.88.0-x86_64-unknown-linux-gnu` : télécharger les
+`.tgz`, dépaqueter `package/rustc/`, `package/cargo/` et
+`package/rust-std-x86_64-unknown-linux-gnu/` dans un même préfixe
+(`bin/`, `lib/`, `share/`), puis mettre `bin/` sur le PATH.
 Dans un environnement normal : `rustup` simplement.
+
+## Conventions
+
+- **Noms français** pour les concepts du domaine (`Jeton`, `Genre`, `MotCle`…),
+  comme le code Python ; conventions Rust par ailleurs.
+- Positions (ligne, colonne) **toujours 1-based et en caractères** (jamais en
+  octets UTF-8 — travailler sur `Vec<char>`).
+- Les entiers NCK sont illimités : stockés en texte décimal normalisé
+  (`"007"` → `"7"`) jusqu'au BigInt de l'étape P3.
+- Les fichiers gelés (`Cargo.toml`, `src/lib.rs`, `src/erreurs.rs`,
+  `src/lexeur.rs`, `src/arbre.rs`, `outils/parity_lexeur.py`) ne se modifient
+  pas depuis un autre paquet — voir PLAN.md R2/R4.
 
 ## Divergences connues (assumées)
 
-- `\ud800`–`\udfff` (surrogats) dans un `\uXXXX` : le Python plante
-  (`chr()` lève `ValueError`) ; le moteur Rust renvoie une erreur lexicale propre.
-- `is_alphabetic()`/`is_alphanumeric()` (Rust) vs `isalpha()`/`isalnum()` (Python) :
-  différences négligeables sur certains caractères Unicode exotiques ; identiques
-  pour les identifiants réels (y compris les noms français accentués).
+- `\ud800`–`\udfff` (surrogats) : le Python plante (`chr()` lève `ValueError`) ;
+  le moteur Rust renvoie une erreur lexicale propre.
+- `is_alphabetic()`/`is_alphanumeric()` vs `isalpha()`/`isalnum()` :
+  différences négligeables sur certains caractères exotiques ; identiques pour
+  les identifiants réels (y compris les noms français accentués).
