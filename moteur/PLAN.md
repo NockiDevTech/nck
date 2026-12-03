@@ -111,6 +111,21 @@ cd .. && python3 outils/parity_lexeur.py   # attendre « PARITÉ OK »
   `@rustbin/cargo-*`, `@rustbin/rust-std-*` (version `1.88.0`, cible
   `x86_64-unknown-linux-gnu`) redistribuent les composants officiels —
   procédure complète dans `moteur/README.md`. Ailleurs : `rustup` normal.
+- **Recette vérifiée dans le sandbox Arena** (la toolchain vit dans `/tmp` et
+  disparaît à chaque recréation ; ~10 s à réinstaller) :
+
+  ```bash
+  python3 -m pip install --target /tmp/rusttc rustc-bin
+  mkdir -p /tmp/cargo-home
+  printf '[build]\nrustflags = ["-Clink-self-contained=no", "-Clink-arg=-fuse-ld=bfd"]\n' \
+      > /tmp/cargo-home/config.toml
+  export PATH=/tmp/rusttc/rust/bin:$PATH CARGO_HOME=/tmp/cargo-home
+  cargo --version          # rustc 1.100.1
+  ```
+
+  Sans le `config.toml`, l'édition de liens échoue. `target/` est à la racine
+  `moteur/` (pas dans `nck-moteur/`). Les scripts de parité appellent `cargo` :
+  leur lancer avec le même `PATH`.
 - **Python ≥ 3.10** : pour le moteur de référence et les scripts de parité.
 - **Commandes** : `cd moteur && cargo build | cargo test | cargo build --release` ;
   `python3 outils/parity_lexeur.py`.
@@ -174,6 +189,27 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
   « PARITÉ OK n/n » ; `parity_lexeur.py` toujours OK.
 - **Taille estimée** : ~2000-2800 lignes de Rust. C'est le plus gros maillon
   après P2.
+- **État — porté** (branche `arena/307e5d0a-nck`, en même temps que P3 : sans
+  parseur, `nck-exec` et les tests d'exécution bout-en-bout sont impossibles —
+  dérogation à R2 acceptée par l'utilisateur). Preuves : `cargo test` vert,
+  0 warning (132 tests dont 9 de `port_parseur`) ; `parity_parseur.py` →
+  « PARITÉ OK : 237/237 » ; `parity_lexeur.py` → 34/34 ;
+  `parity_verificateur.py` → 1498 cas.
+  - `nck-arbre.rs` dump l'AST en JSON (format du dumper Python de
+    `parity_parseur.py`) ; `fix_parseur.py` génère `tests/cas_parseur/attendus.rs`
+    (AST et erreurs **extraites du Python**) que `port_parseur.rs` soumet au
+    parseur Rust.
+  - **Divergence assumée** : `position_nom`, `position_nom2` et `ligne_fin`
+    (attributs dynamiques posés par `parseur.py`) n'existent pas dans l'AST
+    gelé (R4) ; aucune position de message n'en dépend (déjà documenté en P2).
+  - **Bizarrerie du Python relevée, non corrigée (R9)** : dans `selon`, un
+    `sinon:` **sur la même ligne** que son bloc (`sinon: ecrire(2)`) est une
+    forme courte — le `cas` qui suit n'est pas détecté et le programme est
+    accepté, alors que la forme multi-lignes refuse (« 'sinon' doit être le
+    dernier cas du 'selon' »). Les deux comportements sont reproduits à
+    l'identique ; le corpus a un cas par forme
+    (`cas_parseur/valides/selon_complet.nck` et
+    `cas_parseur/invalides/selon_sinon_pas_dernier.nck`).
 
 ### P2 — Types + vérificateur (`nck/types_nck.py` ~8,6 Ko + `nck/verificateur.py` ~75,5 Ko)
 
@@ -241,6 +277,60 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
 - **Acceptation** : `parity_execution.py` → « PARITÉ OK n/n » sur le corpus ;
   tests unitaires de tous les natifs ; `cargo test` vert.
 - **Taille estimée** : ~4000-6000 lignes de Rust.
+- **État — en cours** (branche `arena/307e5d0a-nck`, avec P1 porté en même
+  temps). Fait :
+  - `src/natifs.rs` : le modèle d'exécution (BigInt, `OrdMap`, `Valeur`,
+    `ClasseNck`, `Corps`, …) et **les 80 natives** ;
+  - `outils/parity_execution.py --natifs` : « PARITÉ NATIFS OK 222/222 » ;
+  - `src/types_nck.rs` : `type_runtime` + `valeur_compatible` (ors extraits du
+    Python, figés en tests unitaires) ;
+  - `src/parseur.rs` : le paquet P1 complet (voir sa section) ;
+  - `outils/fix_execution.py` + `tests/cas_execution/` : **corpus d'exécution
+    de 22 cas** (11 exemples + 11 programmes dédiés) avec leurs ors extraits du
+    moteur Python — sortie standard, code de retour, ou erreur (espèce, message,
+    ligne, colonne). Chaque programme est joué **deux fois** : un programme non
+    déterministe est refusé plutôt que d'avoir des ors faux (`benchmark`,
+    `stdlib` sont écartés explicitement ; `devine` reste, car sa sortie ne
+    dépend pas du nombre tiré au sort).
+  Reste : `src/interpreteur.rs` (le gros morceau), `src/bin/nck-exec.rs`, le
+  mode fin-à-fin de `parity_execution.py`, `tests/port_interpretation.rs`.
+
+- **Reprise — interpréteur** (la seule pièce qui manque ; tout le reste est
+  vert et committé). Contrat gelé, miroir de `nck/__init__.py` :
+
+  ```rust
+  pub fn compiler_source(source: &str, fichier: &str) -> Result<Programme, ErreurNck>
+  pub fn executer_source(source: &str, fichier: &str) -> Result<(), ErreurNck>
+  ```
+
+  `compiler_source` enchaîne `parseur::parser` puis `verificateur::verifier_avec`
+  (le Python passe `Verificateur(fichier, chargeur).verifier_programme(prog)`).
+  Déjà écrit et réutilisable : `Env` (portées, `src/interpreteur.rs`),
+  `Valeur`/`BigInt`/`OrdMap`/`ClasseNck`/`Corps` et les 80 natives
+  (`src/natifs.rs`), `type_runtime`/`valeur_compatible` (`src/types_nck.rs`),
+  le parseur complet (`src/parseur.rs`).
+
+  Méthode de travail retenue (par tranches, un commit vert chacune) :
+  1. valeurs et opérateurs (`+ - * / %`, comparaisons, `et`/`ou`/`non`, `??`,
+     plages, indexation, membres, textes formatés) ;
+  2. instructions et portées (déclarations, affectations simples/multipes/
+     composées, `si`, boucles, `retourner`, `arreter`, `continuer`) ;
+  3. fonctions (déclarées, anonymes, variadiques, décorées, appels, méthodes
+     liées, `parent`) ;
+  4. classes, énumérations, modules natifs ;
+  5. `essayer`/`attraper`/`enfin`/`lever` et les signaux de contrôle.
+
+  Ors déjà prêts, à ne pas régénérer : `tests/cas_execution/attendus.json`
+  (22 cas : sortie standard + code de retour, ou espèce/message/ligne/colonne
+  de l'erreur). `tests/port_interpretation.rs` les soumettra à
+  `executer_source` ; le mode fin-à-fin de `outils/parity_execution.py`
+  comparera `python3 -m nck f.nck` à `nck-exec f.nck`.
+
+  Pièges déjà signalés par le Python lu (`nck/interpreteur.py`, 1341 lignes) :
+  les erreurs d'exécution portent la position du nœud fautif ; `ClasseNck.defauts`
+  n'est lu nulle part côté Rust alors que le Python l'utilise — à recâbler ;
+  les messages de `caractere`/`chr` sont en anglais dans `natifs.py` (la parité
+  prime sur la cohérence de la langue).
 
 ### P4 — CLI + REPL (`nck/cli.py` ~9,6 Ko)
 
