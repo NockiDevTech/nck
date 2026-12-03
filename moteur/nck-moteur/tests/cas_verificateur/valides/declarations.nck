@@ -1,0 +1,3 @@
+variable age: entier = 37
+variable nom: texte = "Awa"
+ecrire(nom)

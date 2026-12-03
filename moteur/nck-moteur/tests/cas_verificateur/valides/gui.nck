@@ -1,0 +1,2 @@
+importer "gui" comme gui
+variable fenetre: quelconque = gui.fenetre("NCK")
