@@ -277,7 +277,7 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
 - **Acceptation** : `parity_execution.py` → « PARITÉ OK n/n » sur le corpus ;
   tests unitaires de tous les natifs ; `cargo test` vert.
 - **Taille estimée** : ~4000-6000 lignes de Rust.
-- **État — en cours** (branche `arena/307e5d0a-nck`, avec P1 porté en même
+- **État — porté** (branché sur `arena/ca02259e-nck`, avec P1 porté en même
   temps). Fait :
   - `src/natifs.rs` : le modèle d'exécution (BigInt, `OrdMap`, `Valeur`,
     `ClasseNck`, `Corps`, …) et **les 80 natives** ;
@@ -292,45 +292,54 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
     déterministe est refusé plutôt que d'avoir des ors faux (`benchmark`,
     `stdlib` sont écartés explicitement ; `devine` reste, car sa sortie ne
     dépend pas du nombre tiré au sort).
-  Reste : `src/interpreteur.rs` (le gros morceau), `src/bin/nck-exec.rs`, le
-  mode fin-à-fin de `parity_execution.py`, `tests/port_interpretation.rs`.
+  - `src/interpreteur.rs` (**3 412 lignes**) : le modèle d'exécution complet.
+    **Décision sur le point 3 (flux de contrôle)** : le Python lève des
+    exceptions internes (`_Retour`, `_Arret`, `_Continue`, `Levee`,
+    `SystemExit`) ; le port les rend par un enum de signaux, `Signal`
+    (`Retour(Valeur)`, `Arret`, `Continuer`, `Lever(objet, ligne, colonne)`,
+    `Quitter(code)`), que porte `Echec::Signal` dans le `Result` retourné par
+    chaque nœud. Aucun `panic!`, aucun type d'erreur boîtier : les boucles
+    interceptent `Arret`/`Continuer`, les appels `Retour`, l'`attraper`
+    `Lever`, et `executer_source_avec_arguments` rend `Some(code)` pour
+    `Quitter` — le code de sortie suit donc le même chemin que le Python ;
+  - `src/interpreteur.rs` évalue les nœuds en un seul passage (le Python
+    compile chaque nœud en fermeture `fn(env)` ; l'équivalent Rust direct est
+    plus simple et donne les mêmes messages, position comprise) ;
+  - `src/bin/nck-exec.rs` reprend les conventions de `nck/cli.py` : sortie
+    UTF-8, erreur formattée par `ErreurNck::formater`, codes 0 / 1 / 2 / 130,
+    `Ctrl-C` en 130 ;
+  - `outils/parity_execution.py` (mode par défaut) : **PARITÉ OK 23/23** —
+    `exemples/*.nck` et les 22 programmes du corpus, en comparant stdout,
+    stderr **et** code de sortie entre `python3 -m nck` et `nck-exec`.
+    `benchmark` (durée mesurée) et `gui` (paquet P7) sont écartés avec leur
+    motif ; `--natifs` reste à 222/222 ;
+  - `tests/port_interpretation.rs` : les 22 cas de `cas_execution/attendus.json`
+    passés au binaire (sortie, code) **et** à l'API de bibliothèque (espèce,
+    message, ligne, colonne), plus une épreuve d'entrée transmise au programme
+    et cinq cas écrits à la main (divisions, comparaisons d'objets, paramètres
+    par défaut, `parent`, `quitter`) ;
+  - `outils/comparer_exemples.py` : banc de développement Python/Rust sur
+    `exemples/` (plus rapide que le banc complet, utile pendant le portage).
 
-- **Reprise — interpréteur** (la seule pièce qui manque ; tout le reste est
-  vert et committé). Contrat gelé, miroir de `nck/__init__.py` :
+  Pièges réglés en route, tous confirmés par la parité :
+  - `a > b` interroge l'objet de **droite** (`inferieur`), `a < b` celui de
+    gauche ;
+  - les paramètres par défaut sont les **derniers** paramètres
+    (`defauts[len(args) - min:]` côté Python) ;
+  - `parent.methode()` passe par un corps `Heritee` (méthode du parent
+    captivée avec son objet) — la voie `Liee` rappelait la méthode elle-même et
+    débordait la pile ;
+  - `e_appel` teste `methode_native **avant** `natif` (les deux annotations sont
+    posées ensemble par le vérificateur) ;
+  - `Champs` d'un objet sont partagés par référence (`Rc<RefCell<OrdMap>>`) :
+    un objet est une référence mutable ;
+  - la recherche d'un module déjà chargé ne peut pas rester dans un `if let` :
+    le temporaire `Ref` survivait au `else` et faisait paniquer le
+    `borrow_mut()` qui suit.
 
-  ```rust
-  pub fn compiler_source(source: &str, fichier: &str) -> Result<Programme, ErreurNck>
-  pub fn executer_source(source: &str, fichier: &str) -> Result<(), ErreurNck>
-  ```
-
-  `compiler_source` enchaîne `parseur::parser` puis `verificateur::verifier_avec`
-  (le Python passe `Verificateur(fichier, chargeur).verifier_programme(prog)`).
-  Déjà écrit et réutilisable : `Env` (portées, `src/interpreteur.rs`),
-  `Valeur`/`BigInt`/`OrdMap`/`ClasseNck`/`Corps` et les 80 natives
-  (`src/natifs.rs`), `type_runtime`/`valeur_compatible` (`src/types_nck.rs`),
-  le parseur complet (`src/parseur.rs`).
-
-  Méthode de travail retenue (par tranches, un commit vert chacune) :
-  1. valeurs et opérateurs (`+ - * / %`, comparaisons, `et`/`ou`/`non`, `??`,
-     plages, indexation, membres, textes formatés) ;
-  2. instructions et portées (déclarations, affectations simples/multipes/
-     composées, `si`, boucles, `retourner`, `arreter`, `continuer`) ;
-  3. fonctions (déclarées, anonymes, variadiques, décorées, appels, méthodes
-     liées, `parent`) ;
-  4. classes, énumérations, modules natifs ;
-  5. `essayer`/`attraper`/`enfin`/`lever` et les signaux de contrôle.
-
-  Ors déjà prêts, à ne pas régénérer : `tests/cas_execution/attendus.json`
-  (22 cas : sortie standard + code de retour, ou espèce/message/ligne/colonne
-  de l'erreur). `tests/port_interpretation.rs` les soumettra à
-  `executer_source` ; le mode fin-à-fin de `outils/parity_execution.py`
-  comparera `python3 -m nck f.nck` à `nck-exec f.nck`.
-
-  Pièges déjà signalés par le Python lu (`nck/interpreteur.py`, 1341 lignes) :
-  les erreurs d'exécution portent la position du nœud fautif ; `ClasseNck.defauts`
-  n'est lu nulle part côté Rust alors que le Python l'utilise — à recâbler ;
-  les messages de `caractere`/`chr` sont en anglais dans `natifs.py` (la parité
-  prime sur la cohérence de la langue).
+  Verdict : `cargo test` vert sans avertissement (142 tests dont 8 d'inter-
+  prétation), `parity_execution.py` 23/23, `parity_verificateur.py` 1498 cas
+  (P2 non régressé), `parity_lexeur.py` 34/34, `parity_parseur.py` 237/237.
 
 ### P4 — CLI + REPL (`nck/cli.py` ~9,6 Ko)
 
