@@ -1,0 +1,10 @@
+classe Mere:
+    fonction f(a: entier) -> entier:
+        retourner a
+    fin
+fin
+classe Enfant herite Mere:
+    fonction f(a: texte) -> texte:
+        retourner a
+    fin
+fin

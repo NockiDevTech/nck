@@ -1,0 +1,2 @@
+fonction carre(n: entier) -> entier: retourner n * n
+ecrire(carre(4))

@@ -1,0 +1,5 @@
+classe P:
+    fonction f():
+        ecrire(non 1)
+    fin
+fin

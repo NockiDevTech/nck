@@ -1,0 +1,6 @@
+fonction f():
+    variable y = 1
+    ecrire(y)
+fin
+f()
+ecrire(1)

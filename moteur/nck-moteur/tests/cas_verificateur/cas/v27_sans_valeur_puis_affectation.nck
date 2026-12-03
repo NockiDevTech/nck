@@ -1,0 +1,3 @@
+variable x: entier
+x = 3
+ecrire(x)

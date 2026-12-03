@@ -1,0 +1,3 @@
+fonction som(l: liste<entier>) -> entier: retourner 0
+variable v = [1, 2]
+som(...v)

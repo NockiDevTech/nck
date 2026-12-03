@@ -1,0 +1,9 @@
+fonction outer() -> entier:
+    variable a = 1
+    fonction inner() -> entier:
+        variable a = 2
+        retourner a
+    fin
+    retourner inner() + a
+fin
+ecrire(outer())

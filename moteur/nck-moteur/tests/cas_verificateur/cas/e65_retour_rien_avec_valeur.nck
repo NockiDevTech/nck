@@ -1,0 +1,3 @@
+fonction f() -> rien:
+    retourner 1
+fin

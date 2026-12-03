@@ -1,0 +1,3 @@
+classe P:
+    x: entier = "a"
+fin

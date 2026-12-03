@@ -1,0 +1,3 @@
+variable x: texte? = nul
+variable y = x ?? "defaut"
+ecrire(y)

@@ -1,0 +1,6 @@
+variable x = 5
+si x == 5:
+    ecrire("ok")
+sinon:
+    ecrire(x + "h")
+fin

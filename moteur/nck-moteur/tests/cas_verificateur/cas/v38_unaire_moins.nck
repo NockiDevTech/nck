@@ -1,0 +1,3 @@
+variable x = 5
+ecrire(-x)
+ecrire(non vrai)

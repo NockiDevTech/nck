@@ -1,0 +1,3 @@
+fonction a(x: entier) -> entier: retourner x + 1
+fonction b(x: entier) -> entier: retourner a(x) * 2
+ecrire(b(2))

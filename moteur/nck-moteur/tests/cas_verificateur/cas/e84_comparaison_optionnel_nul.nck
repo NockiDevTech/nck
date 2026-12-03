@@ -1,0 +1,5 @@
+variable x: texte? = nul
+variable y = x ?? "defaut"
+si y != nul:
+    ecrire(y)
+fin

@@ -1,0 +1,6 @@
+variable x = 5
+si x > 0 et x < 10:
+    ecrire("dans")
+sinon:
+    ecrire("hors")
+fin

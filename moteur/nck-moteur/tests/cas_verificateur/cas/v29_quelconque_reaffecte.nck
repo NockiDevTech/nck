@@ -1,0 +1,3 @@
+variable q: quelconque = 1
+q = "a"
+ecrire(q)

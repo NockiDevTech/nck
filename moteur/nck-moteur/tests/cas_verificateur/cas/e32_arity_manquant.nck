@@ -1,0 +1,4 @@
+fonction f(n: entier) -> entier:
+    retourner n
+fin
+f()

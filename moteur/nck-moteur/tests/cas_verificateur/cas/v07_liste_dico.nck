@@ -1,0 +1,3 @@
+variable l = [1, 2, 3]
+variable d = {"a": 1}
+ecrire(longueur(l), d["a"])

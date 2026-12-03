@@ -1,0 +1,4 @@
+variable fruits = ["mangue", "papaye"]
+pour i, fruit dans fruits:
+    ecrire(f"{i + 1}. {fruit}")
+fin

@@ -1,0 +1,5 @@
+essayer:
+    ecrire(1)
+attraper entier e:
+    ecrire(2)
+fin

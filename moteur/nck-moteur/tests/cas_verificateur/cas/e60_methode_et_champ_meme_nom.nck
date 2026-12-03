@@ -1,0 +1,6 @@
+classe P:
+    x: entier
+    fonction x():
+        ecrire(1)
+    fin
+fin

@@ -1,0 +1,6 @@
+variable y = 1
+fonction f() -> entier:
+    variable y = 2
+    retourner y
+fin
+ecrire(f(), y)

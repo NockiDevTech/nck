@@ -1,0 +1,2 @@
+variable f = fonction(x: entier) -> entier: retourner x * 2
+ecrire(f(21))

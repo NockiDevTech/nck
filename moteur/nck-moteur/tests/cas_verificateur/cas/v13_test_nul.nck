@@ -1,0 +1,6 @@
+variable x: texte? = nul
+si x != nul:
+    ecrire(x)
+sinon:
+    ecrire("rien")
+fin

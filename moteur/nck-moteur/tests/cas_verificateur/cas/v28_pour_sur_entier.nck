@@ -1,0 +1,3 @@
+pour i dans 3:
+    ecrire(i)
+fin

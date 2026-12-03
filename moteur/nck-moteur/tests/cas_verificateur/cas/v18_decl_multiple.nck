@@ -1,0 +1,2 @@
+variable a, b = 1, 2
+ecrire(a, b)

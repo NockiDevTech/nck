@@ -1,0 +1,8 @@
+fonction f() -> entier:
+    variable a = 1
+    si vrai:
+        variable a = 2
+        ecrire(a)
+    fin
+    retourner a
+fin
