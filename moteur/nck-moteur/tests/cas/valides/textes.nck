@@ -1,0 +1,14 @@
+// Chaînes : vides, échappements, accents, multi-lignes déindenté, formatés
+variable vide = ""
+variable apostrophe = ''
+variable simple = 'it\'s'
+variable accents = "déjà là — Ouagadougou !"
+variable echappes = "\n\t\\\"\' \0 \{ \} é"
+variable multi = """
+    ligne1
+      ligne2
+
+    ligne4
+  """
+variable formate = f"salut {nom} ! {{littéral}} é"
+variable imbrique = f"{dico['cle']} et {a{b}c}"

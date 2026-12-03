@@ -1,0 +1,4 @@
+# commentaire dièse
+// commentaire barre-barre
+/* bloc
+   sur plusieurs lignes */ ecrire(1) # fin
