@@ -1,0 +1,6 @@
+[workspace]
+resolver = "2"
+members = ["nck-moteur"]
+
+# Portage progressif du moteur NCK de Python (nck/) vers Rust.
+# Voir moteur/README.md pour le plan par étapes et les conventions.

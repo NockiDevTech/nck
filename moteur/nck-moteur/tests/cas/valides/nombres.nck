@@ -1,0 +1,9 @@
+// Nombres : zéros non significatifs, tirets bas, exposants, plages, grands entiers
+variable a = 007
+variable b = 1_000
+variable c = 1_0.5e2
+variable d = 3.5
+variable e = 1e-2
+variable f = 3.
+x = 1..5
+y = 123456789012345678901234567890

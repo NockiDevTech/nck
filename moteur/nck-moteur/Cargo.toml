@@ -1,0 +1,15 @@
+[package]
+name = "nck-moteur"
+version = "0.1.0"
+edition = "2021"
+description = "Moteur du langage NCK, réécrit en Rust (portage progressif du moteur Python)"
+license = "MIT"
+authors = ["NockiProgramTECH"]
+
+[lib]
+name = "nck_moteur"
+path = "src/lib.rs"
+
+# Aucune dépendance externe pour l'instant : le portage reste fidèle au moteur
+# Python (qui n'a aucune dépendance d'exécution non plus) et l'environnement de
+# développement actuel n'a pas accès à crates.io.

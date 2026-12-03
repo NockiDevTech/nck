@@ -11,3 +11,4 @@ nck_modules/
 .nck-install-*/
 .coverage
 /registre-local/
+target/
