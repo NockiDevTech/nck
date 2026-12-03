@@ -34,8 +34,25 @@ message change côté Python, `fixtures.rs` change et `cargo test` le révèle.
 Le parseur Rust (`src/parseur.rs`) appartient au paquet **P1**
 (`moteur/PLAN.md`) : tant qu'il n'est pas fusionné, le Rust ne sait pas lire du
 NCK. Les tests construisent donc leur AST à la main — d'où ce corpus généré.
-Dès que P1 est mergé, `outils/parity_verificateur.py --sources` fait la même
-comparaison bout-en-bout (source → les deux moteurs) via le binaire `nck-verif`.
+
+## Les deux comparaisons disponibles
+
+| Commande | Ce qu'elle compare | Portée |
+| --- | --- | --- |
+| `python3 outils/parity_verificateur.py` | `verifier_arbre` (Rust) contre `verifier_programme` (Python), cas par cas | les 1 498 cas du corpus |
+| `python3 outils/parite_nck_verif.py` | idem, **en plus** à travers le décodeur JSON de `nck-verif` | 149 programmes (`exemples/` + `cas/`) |
+
+La seconde est celle qui valide `src/bin/nck-verif.rs` : le Rust y reçoit un AST
+**sérialisé**, donc un champ oublié ou une position perdue dans le décodeur se
+voit immédiatement. `outils/parity_verificateur.py --sources` délègue à elle.
+
+Le passage par JSON impose deux conventions, toutes deux visibles dans
+`outils/arbre_vers_json.py` :
+
+- les positions sont des **nombres** (`positions` de `DeclMultiple` : `[[1, 10]]`) ;
+- une annotation absente s'écrit `null`, sauf `DeclFonction.type_retour`, qui est
+  un champ **obligatoire** côté Rust : le parseur Python y met `rien` quand le
+  `-> type` est omis, et le dumper reproduit cette valeur.
 
 ## Note sur l'AST gelé
 
