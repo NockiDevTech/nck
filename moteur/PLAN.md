@@ -128,7 +128,7 @@ cd .. && python3 outils/parity_lexeur.py   # attendre « PARITÉ OK »
 |---|---|---|
 | **P0** ✅ | `src/{erreurs,lexeur,arbre}.rs`, `src/bin/nck-jetons.rs`, `tests/port_lexeur.rs`, `tests/cas/**`, `outils/parity_lexeur.py`, `moteur/README.md`, `moteur/PLAN.md` | `nck/*.py` (référence) |
 | **P1** | `src/parseur.rs`, `src/bin/nck-arbre.rs`, `tests/port_parseur.rs`, `tests/cas_parseur/**`, `outils/parity_parseur.py` | `erreurs`, `lexeur`, `arbre` |
-| **P2** | `src/types_nck.rs`, `src/verificateur.rs`, `src/bin/nck-verif.rs`, `tests/port_verificateur.rs`, `tests/cas_verificateur/**`, `outils/parity_verificateur.py` | `erreurs`, `arbre` (+ `parseur` après merge P1) |
+| **P2** ✅ | `src/types_nck.rs`, `src/verificateur.rs`, `src/bin/nck-verif.rs`, `tests/port_verificateur.rs`, `tests/cas_verificateur/**`, `outils/parity_verificateur.py` | `erreurs`, `arbre` (+ `parseur` après merge P1) |
 | **P3** | `src/interpreteur.rs`, `src/natifs.rs`, `src/bin/nck-exec.rs`, `tests/port_interpretation.rs`, `tests/cas_execution/**`, `outils/parity_execution.py` | tout P0-P2 mergé |
 | **P4** | `src/cli.rs`, `src/bin/nck.rs`, `tests/port_cli.rs`, `tests/cas_cli/**`, `outils/parity_cli.py` | P0-P3 mergé |
 | **P5** | `src/modules.rs`, `src/paquets.rs`, `tests/port_modules_paquets.rs`, `tests/cas_modules/**`, `tests/cas_paquets/**`, `outils/parity_paquets.py` | P0-P4 mergé |
