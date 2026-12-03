@@ -1,0 +1,7 @@
+fonction f() -> entier:
+    essayer:
+        retourner 1
+    attraper e:
+        ecrire(e.message)
+    fin
+fin

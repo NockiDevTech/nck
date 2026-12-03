@@ -1,0 +1,3 @@
+variable x: entier = 5
+variable y: texte = "a"
+ecrire(x.y)

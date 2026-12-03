@@ -1,0 +1,4 @@
+pour i dans 5:
+    si (i % 2 == 0): continuer
+    ecrire(i)
+fin

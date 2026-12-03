@@ -1,0 +1,6 @@
+fonction f(l: liste<entier>):
+    pour x dans l:
+        ecrire(x)
+    fin
+fin
+f([1, 2])

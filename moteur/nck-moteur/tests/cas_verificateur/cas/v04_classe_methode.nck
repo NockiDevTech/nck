@@ -1,0 +1,8 @@
+classe Personne:
+    nom: texte
+    fonction decrire() -> texte:
+        retourner soi.nom
+    fin
+fin
+variable p = Personne(nom = "Awa")
+ecrire(p.decrire())

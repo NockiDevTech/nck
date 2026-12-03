@@ -1,0 +1,9 @@
+classe Personne:
+    nom: texte
+    age: entier = 0
+    fonction saluer() -> texte: retourner "Salut " + soi.nom
+    fonction vieillir(n: entier): soi.age += n
+fin
+classe E herite Personne:
+    fonction saluer() -> entier: retourner 1
+fin

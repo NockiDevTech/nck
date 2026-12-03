@@ -1,0 +1,2 @@
+variable f = fonction(x): retourner x
+f(1)

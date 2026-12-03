@@ -1,0 +1,3 @@
+variable t = "ab"
+variable i: reel = 1.5
+ecrire(t[i])

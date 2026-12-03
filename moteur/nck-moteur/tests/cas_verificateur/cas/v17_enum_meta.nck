@@ -1,0 +1,3 @@
+enumeration C: ROUGE, VERT fin
+variable v = C.VERT
+ecrire(v.nom, v.indice)

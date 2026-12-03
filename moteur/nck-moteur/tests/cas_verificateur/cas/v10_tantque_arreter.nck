@@ -1,0 +1,6 @@
+variable n = 0
+tantque (vrai):
+    n += 1
+    si (n >= 3): arreter
+fin
+ecrire(n)

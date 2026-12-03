@@ -1,0 +1,4 @@
+variable t = "nck"
+pour lettre dans t:
+    ecrire(lettre)
+fin

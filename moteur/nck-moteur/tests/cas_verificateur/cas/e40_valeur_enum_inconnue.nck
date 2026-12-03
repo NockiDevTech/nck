@@ -1,0 +1,2 @@
+enumeration C: ROUGE fin
+ecrire(C.INCONNU)

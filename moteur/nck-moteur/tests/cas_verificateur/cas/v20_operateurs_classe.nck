@@ -1,0 +1,12 @@
+classe Vecteur:
+    x: entier
+    fonction plus(autre: Vecteur) -> Vecteur:
+        retourner Vecteur(x = soi.x + autre.x)
+    fin
+    fonction egal(autre: Vecteur) -> booleen:
+        retourner soi.x == autre.x
+    fin
+fin
+variable a = Vecteur(1)
+variable b = Vecteur(2)
+ecrire(a + b, a == b)

@@ -1,0 +1,3 @@
+enumeration C: ROUGE fin
+variable v = C.ROUGE
+ecrire(v.inconnu)

@@ -1,0 +1,5 @@
+variable y = 1
+si vrai:
+    variable y = 2
+    ecrire(y)
+fin

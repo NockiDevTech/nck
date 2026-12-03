@@ -1,0 +1,8 @@
+classe P:
+    fonction egal(autre: P) -> booleen:
+        retourner vrai
+    fin
+fin
+variable a = P()
+variable b = P()
+ecrire(a + b)

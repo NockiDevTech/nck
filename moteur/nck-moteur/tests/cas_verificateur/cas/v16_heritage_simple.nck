@@ -1,0 +1,9 @@
+classe Mere:
+    fonction parler() -> texte:
+        retourner "..."
+    fin
+fin
+classe Enfant herite Mere:
+fin
+variable e = Enfant()
+ecrire(e.parler())

@@ -1,0 +1,4 @@
+classe A:
+    abstraite fonction f() -> entier
+fin
+variable a = A()

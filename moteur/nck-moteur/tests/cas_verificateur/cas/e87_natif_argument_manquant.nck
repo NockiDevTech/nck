@@ -1,0 +1,4 @@
+fonction f(a: texte):
+    ecrire(a)
+fin
+f()

@@ -1,0 +1,7 @@
+fonction f() -> entier:
+    si vrai:
+        variable b = 2
+    fin
+    variable b = 3
+    retourner b
+fin

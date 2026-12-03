@@ -1,0 +1,4 @@
+classe P:
+    x: entier
+fin
+variable p = P(1, 2)

@@ -1,0 +1,4 @@
+fonction f(a: entier):
+    ecrire(a)
+fin
+f(a = 1)

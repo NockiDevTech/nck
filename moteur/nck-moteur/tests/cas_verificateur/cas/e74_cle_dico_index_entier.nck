@@ -1,0 +1,2 @@
+variable d: dico<texte, entier> = {"a": 1}
+ecrire(d[3])

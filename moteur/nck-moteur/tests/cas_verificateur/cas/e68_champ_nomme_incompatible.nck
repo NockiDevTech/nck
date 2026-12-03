@@ -1,0 +1,4 @@
+classe P:
+    x: entier = 0
+fin
+variable p = P(x = "a")

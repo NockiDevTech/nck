@@ -1,0 +1,4 @@
+enumeration C: ROUGE fin
+classe C:
+    x: entier
+fin

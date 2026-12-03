@@ -1,0 +1,4 @@
+fonction double(n: entier) -> entier:
+    retourner n * 2
+fin
+ecrire(double(21))

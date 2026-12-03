@@ -1,0 +1,6 @@
+enumeration C: ROUGE, VERT fin
+variable c = C.ROUGE
+selon (c):
+    cas C.ROUGE:
+        ecrire(1)
+fin

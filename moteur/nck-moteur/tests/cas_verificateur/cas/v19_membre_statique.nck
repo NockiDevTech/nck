@@ -1,0 +1,7 @@
+classe P:
+    statique fonction aide() -> texte:
+        retourner "aide"
+    fin
+fin
+variable p = P()
+ecrire(P.aide())
