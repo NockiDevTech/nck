@@ -24,6 +24,7 @@ pas du programme.
 """
 
 import copy
+import glob
 import json
 import os
 import shutil
@@ -375,15 +376,109 @@ def parite_natifs(verbeux):
     return 1 if ecart else 0
 
 
+# --------------------------------------------------------------- fin-à-fin
+#
+# `python3 -m nck fichier args` contre `nck-exec fichier args` : la sortie
+# standard, la sortie d'erreur **et** le code de sortie doivent être identiques.
+
+#: Programmes écartés du banc fin-à-fin, avec la raison (mêmes clés et mêmes
+#: motifs que `outils/fix_execution.py`).
+EXCLUS = {
+    "benchmark": "horloge() : la durée mesurée change à chaque passe",
+    "gui": "module natif gui : paquet P7, non porté",
+}
+
+EXECUTABLE = os.path.join(MOTEUR, "target", "debug", "nck-exec")
+
+
+def construire_binaire():
+    """Compile `nck-exec` (la toolchain vit dans /tmp — voir PLAN.md)."""
+    environnement = dict(os.environ)
+    environnement["PATH"] = "/tmp/rusttc/rust/bin:" + environnement.get("PATH", "")
+    environnement["CARGO_HOME"] = "/tmp/cargo-home"
+    resultat = subprocess.run(
+        ["cargo", "build", "--bin", "nck-exec"],
+        cwd=MOTEUR,
+        env=environnement,
+        capture_output=True,
+        text=True,
+    )
+    if resultat.returncode != 0:
+        print(resultat.stdout[-3000:])
+        print(resultat.stderr[-3000:])
+        raise SystemExit("la compilation de nck-exec a échoué")
+
+
+def programmes():
+    """Les programmes du banc : `exemples/*.nck` puis le corpus de tests."""
+    motifs = [os.path.join(RACINE, "exemples", "*.nck")]
+    corpus = os.path.join(MOTEUR, "nck-moteur", "tests", "cas_execution", "programmes")
+    if os.path.isdir(corpus):
+        motifs.append(os.path.join(corpus, "*.nck"))
+    vus = []
+    for motif in motifs:
+        for chemin in sorted(glob.glob(motif)):
+            nom = os.path.splitext(os.path.basename(chemin))[0]
+            if nom in EXCLUS or "gui" in chemin.split(os.sep):
+                continue
+            vus.append(chemin)
+    return vus
+
+
+def une_passe(commande, entree, dossier_travail=None):
+    """`(stdout, stderr, code)` d'une exécution.
+
+    `dossier_travail` est le répertoire du programme (ses fichiers relatifs) ;
+    sans lui, la commande tourne dans le dépôt — nécessaire au moteur Python,
+    dont le module `nck` n'est trouvable que depuis `RACINE`.
+    """
+    environnement = dict(os.environ)
+    environnement["PYTHONPATH"] = RACINE
+    resultat = subprocess.run(
+        commande,
+        input=entree.encode("utf-8"),
+        capture_output=True,
+        cwd=dossier_travail,
+        env=environnement,
+    )
+    decode = lambda octets: octets.decode("utf-8", "replace")
+    return decode(resultat.stdout), decode(resultat.stderr), resultat.returncode
+
+
+def parite_fin_a_fin(verbeux):
+    """Compare les deux moteurs, programme par programme."""
+    if not os.path.exists(EXECUTABLE):
+        construire_binaire()
+    total = 0
+    ecart = 0
+    for chemin in programmes():
+        total += 1
+        nom = os.path.relpath(chemin, RACINE)
+        # Chemin absolu : les deux moteurs tournent dans un dossier temporaire
+        # distinct (les programmes qui écrivent un fichier ne salissent pas le
+        # dépôt), et ce dossier ne contient donc pas le source.
+        absolu = os.path.abspath(chemin)
+        python = une_passe([sys.executable, "-m", "nck", absolu], "")
+        rust = une_passe([EXECUTABLE, absolu], "", tempfile.gettempdir())
+        if python == rust:
+            print(f"OK   {nom}")
+            continue
+        ecart += 1
+        print(f"ÉCART {nom}")
+        if verbeux:
+            for indice, flux in enumerate(("stdout", "stderr", "code")):
+                if python[indice] != rust[indice]:
+                    print(f"  {flux} Python : {python[indice]!r}")
+                    print(f"  {flux} Rust   : {rust[indice]!r}")
+    print(f"PARITÉ OK {total - ecart}/{total}")
+    return 1 if ecart else 0
+
+
 def main():
     verbeux = "-v" in sys.argv or "--verbeux" in sys.argv
     if "--natifs" in sys.argv:
         return parite_natifs(verbeux)
-    # Le mode fin-à-fin (`python3 -m nck f.nck` contre `nck-exec f.nck`) arrive
-    # avec l'étape 4 du paquet P3 : `src/bin/nck-exec.rs` et le corpus de
-    # `tests/cas_execution/**`.
-    print("mode fin-à-fin : à venir avec src/bin/nck-exec.rs (étape 4 du P3)")
-    return 1
+    return parite_fin_a_fin(verbeux)
 
 
 if __name__ == "__main__":
