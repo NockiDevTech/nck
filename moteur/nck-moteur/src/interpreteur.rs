@@ -1847,14 +1847,17 @@ impl Interpreteur {
                 i.colonne,
             )));
         }
-        let module_env = if let Some(deja) = self
+        // La recherche est **liée avant** le `match` : dans un `if let`, le
+        // temporaire `Ref` survivrait jusqu'au `else`, où `borrow_mut()`
+        // paniquerait (« RefCell already borrowed »).
+        let deja = self
             .modules_executes
             .borrow()
             .get(&charge.chemin)
-            .cloned()
-        {
-            deja
-        } else {
+            .cloned();
+        let module_env = match deja {
+            Some(deja) => deja,
+            None => {
             let verifie = self.etat.borrow().modules.get(&charge.chemin).cloned();
             let programme = verifie
                 .as_ref()
@@ -1874,6 +1877,7 @@ impl Interpreteur {
                 .borrow_mut()
                 .insert(charge.chemin.clone(), env_module.clone());
             env_module
+            }
         };
         match &i.noms {
             Some(noms) => {
@@ -1907,7 +1911,8 @@ impl Interpreteur {
     /// `imp.module` : le module résolu par le crochet du vérificateur (cache
     /// partagé), sans refaire la recherche sur disque.
     fn resoudre_module(&self, i: &Importer) -> Result<ModuleCharge, Echec> {
-        if let Some(deja) = self.modules.borrow().get(&i.chemin).cloned() {
+        let deja = self.modules.borrow().get(&i.chemin).cloned();
+        if let Some(deja) = deja {
             return Ok(deja);
         }
         let resolu = {
@@ -2520,17 +2525,25 @@ impl Interpreteur {
                 .map_err(Echec::Erreur)?;
             return Ok(resultat);
         }
-        if let Some(classe) = ann.as_ref().and_then(|x| x.classe.clone()) {
-            let trouvee = Env::chercher(env, &classe).ok_or_else(|| {
-                Echec::Erreur(self.erreur(
-                    format!("classe '{classe}' inconnue"),
+        if ann.as_ref().is_some_and(|x| x.classe.is_some()) {
+            // Python : `cible_classe = self.expression(a.cible)` — la cible est
+            // **évaluée**, ce qui couvre `Persone(…)`, `module.Classe(…)` et une
+            // variable de classe.
+            let cible = self.expr(&a.cible, env)?;
+            let Valeur::Classe(classe) = cible else {
+                return Err(Echec::Erreur(self.erreur(
+                    format!("un {} n'est pas une classe", nom_type_valeur(&cible)),
                     a.ligne,
                     a.colonne,
-                ))
-            })?;
-            if let Valeur::Classe(classe) = trouvee {
-                return self.construire(&classe, a, env);
+                )));
+            };
+            // Les arguments positionnels puis les nommés, dans cet ordre.
+            let positionnels = self.arguments_positionnels(&a.arguments, &[], env)?;
+            let mut nommes = Vec::with_capacity(a.nommes.len());
+            for (nom, expr) in &a.nommes {
+                nommes.push((nom.clone(), self.expr(expr, env)?));
             }
+            return self.construire(&classe, positionnels, nommes, (a.ligne, a.colonne));
         }
         let (ligne, colonne) = (a.ligne, a.colonne);
         let fonction = self.expr(&a.cible, env)?;
@@ -2591,9 +2604,11 @@ impl Interpreteur {
     fn construire(
         &self,
         classe: &Rc<ClasseNck>,
-        a: &Appel,
-        env: &Rc<RefCell<Env>>,
+        positionnels: Vec<Valeur>,
+        nommes: Vec<(String, Valeur)>,
+        noeud: (usize, usize),
     ) -> Result<Valeur, Echec> {
+        let (ligne, colonne) = noeud;
         let abstraites = classe.abstraites.clone();
         if !abstraites.is_empty() {
             return Err(Echec::Erreur(self.erreur(
@@ -2602,19 +2617,12 @@ impl Interpreteur {
                     classe.nom,
                     abstraites.join(", ")
                 ),
-                a.ligne,
-                a.colonne,
+                ligne,
+                colonne,
             )));
-        }
-        // Champs nommés : `Vecteur(nom = "x")` (l'ordre du Python : `dict(zip(...))`
-        // puis `update(nommes)`).
-        let mut nommes: HashMap<String, Valeur> = HashMap::new();
-        for (nom, expr) in &a.nommes {
-            nommes.insert(nom.clone(), self.expr(expr, env)?);
         }
         // `dict(zip(champs, args))` puis `update(nommes)` : les arguments
         // nommés priment sur les positionnels, qui priment sur les défauts.
-        let positionnels = self.arguments_positionnels(&a.arguments, &[], env)?;
         let (champs, types_champs, defauts, methodes) = {
             (
                 classe.champs.clone(),
@@ -2643,8 +2651,8 @@ impl Interpreteur {
             } else {
                 return Err(Echec::Erreur(self.erreur(
                     format!("il manque le champ obligatoire '{champ}' pour créer un '{}'", classe.nom),
-                    a.ligne,
-                    a.colonne,
+                    ligne,
+                    colonne,
                 )));
             };
             if !crate::types_nck::valeur_compatible(&valeur, &type_champ) {
@@ -2655,8 +2663,8 @@ impl Interpreteur {
                         nom_type_valeur(&valeur),
                         vers_texte(&valeur, self)?
                     ),
-                    a.ligne,
-                    a.colonne,
+                    ligne,
+                    colonne,
                 )));
             }
             valeurs.mettre(Valeur::Texte(champ.clone()), valeur);

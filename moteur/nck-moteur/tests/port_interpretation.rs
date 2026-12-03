@@ -49,6 +49,7 @@ struct ErreurAttendue {
 // `src/bin/nck-verif.rs`, réduit aux seules formes du corpus.
 
 #[derive(Clone)]
+#[allow(dead_code)]
 enum Json {
     Null,
     Bool(bool),
@@ -354,11 +355,21 @@ fn espece_python(espece: EspeceErreur) -> String {
 
 /// Un cas, rapporté sous forme de lignes comparables (`Ok(())` si concordance).
 fn verifier(cas: &Cas) -> Result<(), String> {
-    let (stdout, _stderr, code) = executer_binaires(cas);
+    let (stdout, stderr, code) = executer_binaires(cas);
     let mut ecarts = Vec::new();
     if stdout != cas.stdout {
         ecarts.push(format!("sortie attendue  :{:?}", cas.stdout));
         ecarts.push(format!("sortie obtenue   :{:?}", stdout));
+    }
+    // Le corpus a été généré **en bibliothèque** (l'erreur y est levée, pas
+    // imprimée) : la CLI, elle, l'affiche. Attendu donc : vide sans erreur,
+    // une erreur formatée sinon.
+    if cas.erreur.is_none() {
+        if !stderr.is_empty() && cas.stderr.is_empty() {
+            ecarts.push(format!("sortie d'erreur inattendue : {:?}", stderr));
+        }
+    } else if stderr.is_empty() {
+        ecarts.push("l'erreur n'apparaît pas sur la sortie d'erreur".to_string());
     }
     if code != cas.code {
         ecarts.push(format!("code attendu : {}", cas.code));
