@@ -1,0 +1,3 @@
+// Erreur de syntaxe : bloc non fermé
+si vrai:
+    ecrire("oui")

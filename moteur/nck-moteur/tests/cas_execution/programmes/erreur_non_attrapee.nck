@@ -1,0 +1,13 @@
+// Une erreur attrapée puis relancée n'est plus attrapée : elle remonte
+fonction diviser(a: entier, b: entier) -> reel:
+    si (b == 0): lever "division par zéro impossible"
+    retourner a / b
+fin
+
+essayer:
+    ecrire(diviser(1, 0))
+attraper e:
+    ecrire("attrapée :", e.message)
+    lever e
+fin
+ecrire("jamais atteint")

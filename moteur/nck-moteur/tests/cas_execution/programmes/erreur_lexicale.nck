@@ -1,0 +1,3 @@
+// Erreur lexicale : chaîne non fermée
+variable message = "non fermé
+ecrire(message)

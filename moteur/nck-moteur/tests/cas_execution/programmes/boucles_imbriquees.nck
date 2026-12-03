@@ -1,0 +1,18 @@
+// arreter et continuer à travers des boucles imbriquées
+variable total = 0
+pour i dans 1..4:
+    pour j dans 1..4:
+        si j == 2: continuer
+        si i == 3: arreter
+        total += i * j
+    fin
+fin
+ecrire(total)
+variable n = 0
+tantque vrai:
+    n += 1
+    si n > 5: arreter
+    si n % 2 == 0: continuer
+    ecrire(n)
+fin
+ecrire(n)

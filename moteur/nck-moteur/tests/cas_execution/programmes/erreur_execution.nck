@@ -1,0 +1,3 @@
+// Erreur d'exécution non attrapée : espèce, message et position
+variable nombres = [1, 2, 3]
+ecrire(nombres[10])

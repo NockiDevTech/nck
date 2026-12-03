@@ -1,0 +1,15 @@
+// Dictionnaires (ordre d'insertion), listes, méthodes
+variable ages: dico<texte, entier> = {"awa": 30, "issa": 25, "zed": 41}
+ages["mina"] = 19
+ages["awa"] += 1
+ecrire(ages, cles(ages), valeurs(ages))
+ecrire(obtenir(ages, "awa"), obtenir(ages, "inconnu", 0), contient(ages, "zed"))
+ecrire(retirer(ages, "issa"), ages)
+variable nombres = [5, 3, 9, 1]
+ecrire(nombres.trier(), nombres.minimum(), nombres.maximum())
+nombres.ajouter(7)
+ecrire(nombres.appliquer(fonction(x: entier) -> entier: x * 2))
+ecrire(nombres.filtrer(fonction(x: entier) -> booleen: x > 4))
+ecrire(nombres.reduire(fonction(a: entier, b: entier) -> entier: a + b, 0))
+variable phrase = "bonjour, le monde"
+ecrire(phrase.majuscule(), phrase.nettoyer(), phrase.decouper(" "), phrase.contient("monde"))
