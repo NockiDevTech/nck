@@ -1,0 +1,5 @@
+classe P:
+    _secret: entier = 1
+fin
+variable p = P(1)
+ecrire(p._secret)

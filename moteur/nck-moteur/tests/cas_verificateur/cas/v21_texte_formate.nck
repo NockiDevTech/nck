@@ -1,0 +1,2 @@
+variable nom = "Awa"
+ecrire(f"Bonjour {nom}, {1 + 1}")

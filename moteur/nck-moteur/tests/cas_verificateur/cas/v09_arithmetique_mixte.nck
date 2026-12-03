@@ -1,0 +1,3 @@
+variable x = 5
+variable y = 2.5
+ecrire(x + y)

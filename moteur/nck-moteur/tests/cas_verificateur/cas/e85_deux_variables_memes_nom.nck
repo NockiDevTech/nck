@@ -1,0 +1,4 @@
+variable l = [1, 2]
+pour i, i dans l:
+    ecrire(i)
+fin

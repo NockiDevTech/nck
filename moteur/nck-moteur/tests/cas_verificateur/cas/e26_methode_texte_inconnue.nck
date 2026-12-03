@@ -1,0 +1,2 @@
+variable t: texte = "a"
+ecrire(t.methode_inconnue())

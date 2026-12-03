@@ -1,0 +1,6 @@
+variable x = 3
+si x > 2:
+    ecrire("x")
+sinon:
+    ecrire(1 + "a")
+fin

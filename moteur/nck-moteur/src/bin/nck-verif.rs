@@ -6,8 +6,12 @@
 //! dataclass et les positions `ligne` / `colonne`.
 
 use std::collections::HashMap;
+use std::cell::RefCell;
 use std::io::{self, Read};
+use std::rc::Rc;
 use nck_moteur::arbre::*;
+use nck_moteur::erreurs::{ErreurNck, EspeceErreur};
+use nck_moteur::verificateur::{self, EtatPartage, ModuleCharge, ParseurNck, ResolveurModules};
 
 #[derive(Debug, Clone)]
 enum Json { Null, Bool(bool), Number(String), String(String), Array(Vec<Json>), Object(Vec<(String, Json)>) }
@@ -70,6 +74,47 @@ impl Lecteur {
             champs.push((cle, self.prendre()?)); self.espaces(); match self.chars.get(self.index) { Some(',') => self.index += 1, Some('}') => { self.index += 1; break; }, _ => return Err("objet JSON invalide".into()) }
         }
         Ok(Json::Object(champs))
+    }
+}
+
+struct ResolveurAst(Rc<RefCell<HashMap<String, Programme>>>);
+
+impl ResolveurModules for ResolveurAst {
+    fn resoudre(
+        &mut self,
+        chemin: &str,
+        depuis_fichier: &str,
+        ligne: usize,
+        colonne: usize,
+    ) -> Result<ModuleCharge, ErreurNck> {
+        let programme = self.0.borrow().get(chemin).cloned().ok_or_else(|| {
+            ErreurNck::nouvelle(
+                EspeceErreur::Type,
+                format!("module introuvable : \"{chemin}\""),
+                ligne,
+                colonne,
+                depuis_fichier,
+            )
+        })?;
+        let mut module = ModuleCharge::nouveau(chemin.to_string());
+        module.programme = Some(programme);
+        Ok(module)
+    }
+}
+
+struct ParseurAst(Rc<RefCell<HashMap<String, Programme>>>);
+
+impl ParseurNck for ParseurAst {
+    fn parser(&self, _source: &str, fichier: &str) -> Result<Programme, ErreurNck> {
+        self.0.borrow().get(fichier).cloned().ok_or_else(|| {
+            ErreurNck::nouvelle(
+                EspeceErreur::Type,
+                format!("module introuvable : \"{fichier}\""),
+                0,
+                0,
+                fichier,
+            )
+        })
     }
 }
 
@@ -147,7 +192,11 @@ fn main() {
         if let Some(Json::Object(entrees)) = option(&json, "modules") {
             for (chemin, ast) in entrees { modules.insert(chemin.clone(), decode_programme(ast)?); }
         }
-        nck_moteur::verificateur::verifier_avec_modules(&programme, &fichier, &modules)
+        let modules = Rc::new(RefCell::new(modules));
+        let mut etat = EtatPartage::nouveau();
+        etat.resolveur = Some(Rc::new(RefCell::new(ResolveurAst(modules.clone()))));
+        etat.parseur = Some(Rc::new(ParseurAst(modules)));
+        verificateur::verifier_avec(&programme, &fichier, Rc::new(RefCell::new(etat)))
             .map_err(|e| format!("{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}", e.espece.nom_classe_python(), e.message, e.ligne, e.colonne, e.fichier))
     })();
     match result {

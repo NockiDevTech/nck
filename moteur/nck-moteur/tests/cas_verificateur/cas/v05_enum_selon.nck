@@ -1,0 +1,8 @@
+enumeration Couleur: ROUGE, VERT fin
+variable c = Couleur.ROUGE
+selon (c):
+    cas Couleur.ROUGE:
+        ecrire("rouge")
+    cas Couleur.VERT:
+        ecrire("vert")
+fin

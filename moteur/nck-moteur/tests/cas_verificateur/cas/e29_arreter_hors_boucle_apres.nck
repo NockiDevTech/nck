@@ -1,0 +1,4 @@
+pour i dans intervalle(5):
+    arreter
+fin
+arreter

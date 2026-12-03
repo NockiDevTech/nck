@@ -1,0 +1,4 @@
+classe P:
+    x: entier
+    x: texte
+fin

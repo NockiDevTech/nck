@@ -1,0 +1,6 @@
+variable commande = "aide"
+selon (commande):
+    cas "aide", "?": ecrire("commandes")
+    cas "quitter": ecrire("au revoir")
+    sinon: ecrire("inconnu")
+fin

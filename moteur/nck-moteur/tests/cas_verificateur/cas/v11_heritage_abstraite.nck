@@ -1,0 +1,16 @@
+classe Forme:
+    nom: texte
+    constante UNITE = "cm"
+    abstraite fonction aire() -> reel
+    fonction decrire() -> texte:
+        retourner soi.nom + Forme.UNITE
+    fin
+fin
+classe Carre herite Forme:
+    cote: reel
+    fonction aire() -> reel:
+        retourner soi.cote * soi.cote
+    fin
+fin
+variable c = Carre("carré", 2.0)
+ecrire(c.decrire(), c.aire())

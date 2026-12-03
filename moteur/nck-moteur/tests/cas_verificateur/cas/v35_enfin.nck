@@ -1,0 +1,7 @@
+essayer:
+    ecrire(1)
+attraper e:
+    ecrire(2)
+enfin:
+    ecrire(3)
+fin

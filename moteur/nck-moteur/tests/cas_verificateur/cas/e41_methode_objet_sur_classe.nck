@@ -1,0 +1,7 @@
+classe P:
+    fonction m():
+        ecrire(1)
+    fin
+fin
+variable p = P()
+ecrire(P.m())

@@ -1,0 +1,5 @@
+classe P:
+    fonction valider(a: entier):
+        ecrire(1)
+    fin
+fin

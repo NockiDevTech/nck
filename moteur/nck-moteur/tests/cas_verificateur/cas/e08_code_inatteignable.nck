@@ -1,0 +1,5 @@
+fonction f() -> entier:
+    retourner 1
+    ecrire(2)
+fin
+ecrire(f())

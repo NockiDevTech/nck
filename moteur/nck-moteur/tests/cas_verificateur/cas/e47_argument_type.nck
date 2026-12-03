@@ -1,0 +1,4 @@
+fonction f(x: entier, y: texte) -> texte:
+    retourner y
+fin
+f(1, 2)

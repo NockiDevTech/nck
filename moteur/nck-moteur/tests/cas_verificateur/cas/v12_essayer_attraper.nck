@@ -1,0 +1,5 @@
+essayer:
+    lever "probleme"
+attraper e:
+    ecrire(e.message)
+fin
