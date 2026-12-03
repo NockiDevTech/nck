@@ -1,0 +1,15 @@
+// Formes de `retourner`
+fonction sans() -> rien:
+    retourner
+fin
+fonction un(x: entier) -> entier:
+    retourner x;
+fin
+fonction deux() -> liste<entier>:
+    retourner 1, 2
+fin
+fonction trois(x: entier) -> entier:
+    si x > 0: retourner 1
+    sinon: retourner 0
+fin
+ecrire(sans(), un(1), deux(), trois(2))

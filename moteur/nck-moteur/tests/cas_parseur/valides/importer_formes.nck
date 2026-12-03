@@ -1,0 +1,5 @@
+// importer / depuis (le parseur ne résout pas les chemins)
+importer "maths.nck"
+importer "outils.nck" comme outils
+depuis "maths.nck" importer Racine, PI
+depuis "boite.nck" importer a

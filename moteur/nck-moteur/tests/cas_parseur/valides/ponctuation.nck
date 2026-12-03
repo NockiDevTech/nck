@@ -1,0 +1,6 @@
+// Points-virgules et instructions sur la même ligne
+variable a = 1; variable b = 2; ecrire(a, b)
+si vrai: ecrire("court")
+sinon: ecrire("long")
+tantque a < 3: a += 1; ecrire(a)
+pour i dans 0..2: ecrire(i)

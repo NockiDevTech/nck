@@ -1,0 +1,23 @@
+// essayer : plusieurs clauses typées, enfin, lever
+classe MonErreur herite Erreur:
+    code: entier
+fin
+
+fonction aller() -> entier:
+    essayer:
+        lever MonErreur("échec", 7)
+    attraper MonErreur e:
+        ecrire(e.message, e.code)
+    attraper e:
+        ecrire("autre", e.message)
+    enfin:
+        ecrire("fin")
+    fin
+    retourner 0
+fin
+
+essayer:
+    ecrire(1)
+enfin:
+    ecrire("toujours")
+fin

@@ -1,0 +1,24 @@
+// Les trois formes de fonction anonyme
+variable double = fonction(x: entier) -> entier: retourner x * 2
+ecrire(double(2))
+
+variable somme = fonction(a: entier, b: entier):
+    variable r = a + b
+    retourner r
+fin
+ecrire(somme(1, 2))
+
+variable message = fonction(texte: texte): si longueur(texte) > 0: ecrire(texte)
+message("bonjour")
+
+variable sans_type = fonction(x): x
+ecrire(sans_type(3))
+
+variable avec_defaut = fonction(a: entier, b: entier = 2) -> entier: retourner a + b
+ecrire(avec_defaut(1), avec_defaut(1, 5))
+
+variable variadique = fonction(...args: liste<entier>) -> entier: retourner longueur(args)
+ecrire(variadique(1, 2, 3))
+
+variable typage = fonction(a: entier) -> fonction<entier, texte>: retourner fonction(x: entier) -> texte: retourner texte(x)
+ecrire(typage(1)(2))

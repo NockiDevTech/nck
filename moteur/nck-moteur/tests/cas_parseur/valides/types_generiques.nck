@@ -1,0 +1,14 @@
+// Annotations : génériques, optionnels, types de fonctions, `>=` collé (E8)
+variable entiers: liste<entier> = [1, 2]
+variable noms: liste<texte> = ["a"]
+variable ages: dico<texte, entier> = {"a": 1}
+variable fonction_type: fonction<entier, texte> = fonction(x: entier) -> texte: retourner texte(x)
+variable optionnel: texte? = nul
+variable optionnel_imbrique: liste<texte?>? = nul
+variable colle: liste<entier>= [1, 2, 3]
+variable indifferente: quelconque = 1
+ecrire(entiers, noms, ages, optionnel, optionnel_imbrique, colle, indifferente)
+fonction prendre(f: fonction<liste<entier>, entier>) -> entier:
+    retourner f([1])
+fin
+ecrire(prendre(fonction(l: liste<entier>) -> entier: longueur(l)))

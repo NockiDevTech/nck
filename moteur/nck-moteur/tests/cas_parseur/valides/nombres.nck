@@ -1,0 +1,9 @@
+// Nombres : entiers illimités, séparateurs, réels, exponentielles
+variable geant = 123456789012345678901234567890
+variable separes = 1_000_000
+variable reel = 3.14
+variable expo = 1e10
+variable petit = 0.0001
+variable zero = 0.0
+ecrire(geant, separes, reel, expo, petit, zero)
+ecrire(-geant, -reel)

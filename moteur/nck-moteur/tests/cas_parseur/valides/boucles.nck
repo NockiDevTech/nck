@@ -1,0 +1,22 @@
+// Boucles : pour simple, pour à deux variables, tantque, arreter, continuer
+variable nombres = [1, 2, 3]
+pour n dans nombres:
+    si n == 2: continuer
+    ecrire(n)
+fin
+pour i, n dans nombres:
+    ecrire(i, n)
+fin
+pour cle, valeur dans {"a": 1}:
+    ecrire(cle, valeur)
+fin
+variable compteur = 0
+tantque vrai:
+    compteur += 1
+    si compteur > 3: arreter
+fin
+ecrire(compteur)
+variable i = 0
+tantque i < 2:
+    i += 1
+fin

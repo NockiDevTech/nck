@@ -1,0 +1,19 @@
+// selon : plusieurs cas, forme courte, sinon
+variable x = 2
+selon x:
+    cas 1: ecrire("un")
+    cas 2:
+        ecrire("deux")
+    cas 3, 4, 5: ecrire("beaucoup")
+    sinon: ecrire("beaucoup plus")
+fin
+
+selon x:
+    cas 1: ecrire("un")
+    sinon: ecrire("sinon")
+fin
+
+selon x:
+    cas 9:
+        ecrire("neuf")
+fin

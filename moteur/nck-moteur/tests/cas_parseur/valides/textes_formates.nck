@@ -1,0 +1,7 @@
+// Textes formatés : expressions, accolades doublées, échappements
+variable nom = "Awa"
+variable age = 30
+ecrire(f"{nom} a {age} ans")
+ecrire(f"{{accolades}} et \\slash")
+ecrire(f"{nom.upper()} {age + 1} {(age > 18) ?? faux}")
+ecrire(f"{1 + 2 * 3 - 4 / 5 % 6} et {[1, 2].longueur()}")

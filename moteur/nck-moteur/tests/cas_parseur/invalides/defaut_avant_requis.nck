@@ -1,0 +1,3 @@
+fonction f(a: entier = 1, b: entier) -> entier:
+    retourner a
+fin

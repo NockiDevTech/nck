@@ -1,0 +1,16 @@
+// Appels sur plusieurs lignes, arguments nommés, étalement, virgule finale
+fonction saluer(nom: texte, salutation: texte = "Bonjour", repeated: entier = 1) -> texte:
+    retourner salutation + " " + nom
+fin
+
+variable l = ["Awa", "Issa"]
+ecrire(
+    saluer(
+        nom = "Awa",
+        salutation = "Salut",
+    ),
+    saluer(...l),
+)
+ecrire(saluer("X", repeated = 3))
+variable calcul = saluer(...["B"], salutation = "Hey")
+ecrire(calcul)

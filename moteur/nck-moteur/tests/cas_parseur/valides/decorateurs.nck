@@ -1,0 +1,11 @@
+// Décorateurs : un ou plusieurs @devant une fonction
+@chrono
+@debug
+fonction somme(...nombres: liste<entier>) -> entier:
+    retourner 0
+fin
+
+@identite
+fonction id(x: quelconque) -> quelconque:
+    retourner x
+fin
