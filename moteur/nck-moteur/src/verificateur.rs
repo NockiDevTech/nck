@@ -1164,6 +1164,11 @@ pub struct ModuleCharge {
     pub exports: BTreeMap<String, Symbole>,
     pub natif: Option<String>,
     pub verifie: bool,
+    /// **P3** : annotations posées par le sous-vérificateur du module
+    /// (Python : les attributs `noeud.type` etc. vivent sur les nœuds de
+    /// `m.programme`, partagés avec l'interpréteur). L'interpréteur les relit
+    /// pour exécuter le module déjà vérifié sans le revérifier.
+    pub annotations: Option<Annotations>,
 }
 
 impl ModuleCharge {
@@ -1178,6 +1183,7 @@ impl ModuleCharge {
             exports: BTreeMap::new(),
             natif: None,
             verifie: false,
+            annotations: None,
         }
     }
 }
@@ -1523,6 +1529,63 @@ pub fn cle_expr(e: &Expr) -> CleNoeud {
 /// Clé d'une expression à partir de sa position seulement (évite un clone).
 pub fn cle_expr_pos(ligne: usize, colonne: usize, disc: u8) -> CleNoeud {
     (ligne, colonne, disc)
+}
+
+// ------------------------------------------------------------------ P3
+//
+// Clés des nœuds **annotés et lus par l'interpréteur** (`nck/interpreteur.py`
+// lit `d.verif_runtime`, `a.classe`, `cl.type`…). Les discriminants des
+// instructions sont privés à ce module : ces helpers exposent le calcul de la
+// clé sans ouvrir les constantes.
+
+/// Clé du `DeclVariable` annoté (`d.type`, `d.verif_runtime`).
+pub fn cle_decl_variable(d: &DeclVariable) -> CleNoeud {
+    (d.ligne, d.colonne, D_DECL_VARIABLE)
+}
+
+/// Clé de l'`Affectation` annotée (`a.type`, `a.verif_runtime`).
+pub fn cle_affectation(a: &Affectation) -> CleNoeud {
+    (a.ligne, a.colonne, D_AFFECTATION)
+}
+
+/// Clé du `Retourner` annoté (`r.type_attendu`, `r.verif_runtime`).
+pub fn cle_retourner(r: &Retourner) -> CleNoeud {
+    (r.ligne, r.colonne, D_RETOURNER)
+}
+
+/// Clé du `DeclMultiple` annoté (`d.types`).
+pub fn cle_decl_multiple(d: &DeclMultiple) -> CleNoeud {
+    (d.ligne, d.colonne, D_DECL_MULTIPLE)
+}
+
+/// Clé de l'`AffectationMultiple` annotée (`a.types`).
+pub fn cle_affectation_multiple(a: &AffectationMultiple) -> CleNoeud {
+    (a.ligne, a.colonne, D_AFFECTATION_MULTIPLE)
+}
+
+/// Clé de la clause `attraper` annotée (`cl.type`).
+pub fn cle_attraper(cl: &Attraper) -> CleNoeud {
+    (cl.ligne, cl.colonne, D_ATTRAPER)
+}
+
+/// Clé du `DeclClasse` annoté (`c.info` : `ancetres`, `abstraites`).
+pub fn cle_decl_classe(c: &DeclClasse) -> CleNoeud {
+    (c.ligne, c.colonne, D_DECL_CLASSE)
+}
+
+/// Clé du `Champ` annoté (`ch.type`).
+pub fn cle_champ(ch: &Champ) -> CleNoeud {
+    (ch.ligne, ch.colonne, D_CHAMP)
+}
+
+/// Clé de l'`Appel` annoté (`a.natif`, `a.methode_native`, `a.classe`).
+pub fn cle_appel(a: &Appel) -> CleNoeud {
+    (a.ligne, a.colonne, D_APPEL)
+}
+
+/// Clé de la `FonctionAnonyme` annotée (`fa.corps_est_instruction`).
+pub fn cle_fonction_anonyme(fa: &FonctionAnonyme) -> CleNoeud {
+    (fa.ligne, fa.colonne, D_FONCTION_ANONYME)
 }
 
 /// Annotations latérales d'un nœud (miroir des attributs dynamiques Python).
@@ -3767,7 +3830,7 @@ impl Verificateur {
         if module_existant.as_ref().map(|m| m.verifie).unwrap_or(false) {
             return Ok(module_existant.expect("vérifié ci-dessus").exports);
         }
-        let exports = if est_natif_gui {
+        let (exports, programme_module, annotations_module) = if est_natif_gui {
             // `from .gui import EXPORTS` → hooks P7.
             let hook = self
                 .etat
@@ -3789,7 +3852,7 @@ impl Verificateur {
                 sym.fichier = chemin_module.to_string();
                 exports.insert(nom, sym);
             }
-            exports
+            (exports, None, None)
         } else {
             // `self.chargeur.charger_programme(m)` : `parser(m.source or "",
             // m.chemin)` puis sous-vérificateur partagé.
@@ -3828,7 +3891,11 @@ impl Verificateur {
                 }
                 exports.insert(nom.clone(), sym.clone());
             }
-            exports
+            // **P3** : le module vérifié est mis en cache avec son programme et
+            // ses annotations — Python partage les mêmes objets (`m.programme`,
+            // attributs posés sur les nœuds) entre le vérificateur et
+            // l'interpréteur.
+            (exports, Some(prog), Some(sous.annotations().clone()))
         };
         let mut etat = self.etat.borrow_mut();
         let entree = etat
@@ -3836,6 +3903,10 @@ impl Verificateur {
             .entry(chemin_module.to_string())
             .or_insert_with(|| ModuleCharge::nouveau(chemin_module.to_string()));
         entree.exports = exports.clone();
+        if programme_module.is_some() {
+            entree.programme = programme_module;
+            entree.annotations = annotations_module;
+        }
         entree.verifie = true;
         Ok(exports)
     }
