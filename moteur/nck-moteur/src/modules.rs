@@ -9,7 +9,7 @@
 //!
 //! 1. les modules **intégrés** réservés — aujourd'hui `gui` (paquet P7), résolus
 //!    avant les paquets portant le même nom ;
-//! 2. les **paquets** ([`nom_valide`]) : `nck_modules/<nom>` en remontant depuis
+//! 2. les **paquets** (`crate::paquets::nom_valide`) : `nck_modules/<nom>` en remontant depuis
 //!    le fichier qui importe, puis `~/.nck/paquets/<nom>` ;
 //! 3. les **fichiers** `.nck`, relatifs au dossier de celui qui importe.
 //!
@@ -79,7 +79,7 @@ impl ResolveurModules for ChargeurNck {
                 .unwrap_or_default()
         };
 
-        if nom_valide(chemin) {
+        if crate::paquets::nom_valide(chemin) {
             let mut candidats: Vec<std::path::PathBuf> = Vec::new();
             let mut courant = Some(base.clone());
             while let Some(d) = courant {
@@ -140,32 +140,6 @@ impl fmt::Debug for ChargeurNck {
     }
 }
 
-
-/// `nom_valide` de paquets.py : `[a-z][a-z0-9]*(-[a-z0-9]+)*`, fullmatch.
-pub fn nom_valide(chemin: &str) -> bool {
-    let mut morceaux = chemin.split('-');
-    let Some(premier) = morceaux.next() else {
-        return false;
-    };
-    let mut caractères = premier.chars();
-    let Some(initiale) = caractères.next() else {
-        return false;
-    };
-    if !initiale.is_ascii_lowercase() {
-        return false;
-    }
-    if !caractères.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()) {
-        return false;
-    }
-    morceaux.all(|morceau| {
-        let mut caractères = morceau.chars();
-        match (caractères.next(), caractères.as_str().is_empty()) {
-            (Some(c), false) => c.is_ascii_lowercase()
-                && caractères.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()),
-            _ => false,
-        }
-    })
-}
 
 /// Chemin absolu, normalisé **lexicalement** (`Path.resolve()` non strict du
 /// Python : les liens symboliques ne comptent pas dans le corpus).
