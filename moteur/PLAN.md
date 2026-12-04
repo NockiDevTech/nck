@@ -419,6 +419,28 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
     chaînes, nombres, booléens, null) → parité contre `json` de Python,
     **ordre des clés et indentation stables** pour `paquet.verrou.json`.
 - **Corpus** : scénario `exemples/paquets/` + exemple de `docs/PAQUETS.md`.
+- **Décision utilisateur (2026-12-03) — téléchargements** : le moteur natif
+  n'embarque **pas de TLS** (impossible sans crates, R3). `nck installer` et
+  `nck desinstaller` acceptent donc un **index local** (chemin ou `file://`) et
+  des archives locales ; une adresse `https://` rend un message clair et un code
+  d'erreur dédié, au lieu d'une panne obscure. Le registre public
+  `NockiProgramTECH/nck-paquets` n'existe pas encore (`docs/PAQUETS.md` le dit),
+  et le flux documenté passe par `--index` : aucune régression utile. Si le
+  HTTPS redevient nécessaire, deux voies — déléguer à `curl`, ou attendre une
+  dépendance : à décider au moment de basculer la distribution sur le binaire.
+- **État — en cours** (même branche que P3/P4) :
+  - tranche A : le `Chargeur` (`src/modules.rs`) — déplacement pur, parité
+    d'exécution inchangée ;
+  - tranche B : `src/paquets.rs` socle — `nom_valide`, `version_valid`,
+    `accepte`, avec **180 couples** (version × contrainte) confrontés au Python
+    en trois états (vrai / faux / **erreur**). Trois bugs **latents depuis P3**
+    corrigés : `nom_valide` refusait les morceaux d'une lettre (`a-b`), les
+    zéros initiaux passaient (`01.2.3`), et `~1` mesurait la longueur de la
+    contrainte **après** l'avoir complétée (`1.2.3` refusée) ;
+  - reste : JSON (lecture + écriture fidèle à `json.dumps(indent=2)`),
+    `valider_manifeste`, `chemin_sur`, `projet`, `initialiser`, `entree_paquet`,
+    `lister`, SHA-256, archive ZIP (annuaire central + DEFLATE), installation,
+    verrou, puis le câblage de `cli.rs` et `outils/parity_paquets.py`.
 
 ### P6 — Serveur d'analyse / LSP (`nck/analyse.py` ~18,9 Ko + `nck/serveur.py` ~3,2 Ko)
 
