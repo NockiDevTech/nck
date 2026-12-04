@@ -353,7 +353,11 @@ pub fn compiler_source(source: &str, fichier: &str) -> Result<Programme, ErreurN
 
 /// `EtatPartage` avec les crochets du moteur : parseur (P1) et résolveur de
 /// modules (le `Chargeur` de modules.py, allégé : fichiers `.nck` et `gui`).
-fn etat_avec_crochets() -> Rc<RefCell<EtatPartage>> {
+///
+/// Public pour le **REPL** (P4) : il vérifie ligne à ligne, donc avec le même
+/// état partagé d'une ligne à l'autre — `cli.rs` n'a pas les crochets du
+/// moteur à recréer.
+pub fn etat_avec_crochets() -> Rc<RefCell<EtatPartage>> {
     let mut etat = EtatPartage::nouveau();
     etat.parseur = Some(Rc::new(ParseurFonction(parser)));
     etat.resolveur = Some(Rc::new(RefCell::new(ChargeurNck::nouveau())));
@@ -370,6 +374,43 @@ pub fn verifier_avec_annotations(
     let mut verif = Verificateur::avec(fichier, false, etat);
     verif.verifier_programme(prog)?;
     Ok(verif.annotations().clone())
+}
+
+/// REPL (P4) : remplace les annotations du vérificateur.
+///
+/// Le mode interactif vérifie une ligne à la fois : la table latérale grossit
+/// au fil des lignes, et l'interpréteur — qui vit tant que la session — doit
+/// voir la table la plus récente. Python n'a pas besoin de cet accesseur : ses
+/// annotations sont posées **sur les nœuds** de l'AST.
+impl Interpreteur {
+    /// `self.annotations = annotations`.
+    pub fn mettre_annotations(&mut self, annotations: Annotations) {
+        self.annotations = annotations;
+    }
+
+    /// Le code fixé par `quitter(code)` — ce que [`Interpreteur::executer`]
+    /// rend en `Some(_)`. Le REPL s'en sert après avoir évalué une expression
+    /// seule : `quitter()` est un **appel**, donc évalué par cette voie.
+    pub fn code_sortie(&self) -> Option<i64> {
+        self.sortie.get()
+    }
+
+    /// Évalue une expression dans `env` — le REPL affiche la valeur d'une
+    /// expression seule (`x * 2` → `42`). Python :
+    /// `interp.expression(expr)(interp.global_env)`.
+    pub fn evaluer_expression(
+        &self,
+        expr: &Expr,
+        env: &Rc<RefCell<Env>>,
+    ) -> Result<Valeur, ErreurNck> {
+        match self.expr(expr, env) {
+            Ok(valeur) => Ok(valeur),
+            Err(Echec::Erreur(erreur)) => Err(erreur),
+            Err(Echec::Signal(signal)) => Err(self.erreur_sans_position(format!(
+                "signal de contrôle interne échappé : {signal:?}"
+            ))),
+        }
+    }
 }
 
 /// `executer_source(source, fichier)` : analyse, vérifie puis exécute.
@@ -2509,6 +2550,22 @@ fn decl_de_fonction_anonyme(fa: &FonctionAnonyme) -> DeclFonction {
 // ================================================================== appels
 
 impl Interpreteur {
+    /// `enrichir(exc)` de `e_Appel` : une native lève ses erreurs **sans**
+    /// nœud (`ligne = 0`) ; elles prennent la position de l'appel, sinon
+    /// l'utilisateur voit `--> fichier:0:0` sans ligne de source.
+    fn enrichir(&self, erreur: ErreurNck, a: &Appel) -> ErreurNck {
+        if erreur.ligne != 0 {
+            return erreur;
+        }
+        ErreurNck::nouvelle(
+            erreur.espece,
+            erreur.message,
+            a.ligne,
+            a.colonne,
+            &erreur.fichier,
+        )
+    }
+
     /// `e_Appel` : un natif (`a.natif`), une méthode native (`a.methode_native`),
     /// une classe (`a.classe`), sinon une valeur appelable.
     fn e_appel(&self, a: &Appel, env: &Rc<RefCell<Env>>) -> Result<Valeur, Echec> {
@@ -2522,7 +2579,7 @@ impl Interpreteur {
             let arguments = self.arguments_positionnels(&a.arguments, &a.nommes, env)?;
             let contexte = self.contexte();
             let resultat = appeler_native(&natif, self, &contexte, &arguments)
-                .map_err(Echec::Erreur)?;
+                .map_err(|erreur| Echec::Erreur(self.enrichir(erreur, a)))?;
             return Ok(resultat);
         }
         if ann.as_ref().is_some_and(|x| x.classe.is_some()) {
@@ -2596,7 +2653,8 @@ impl Interpreteur {
         arguments.extend(self.arguments_positionnels(&a.arguments, &a.nommes, env)?);
         let nom = membre.nom.clone();
         let contexte = self.contexte();
-        appeler_native(&nom, self, &contexte, &arguments).map_err(Echec::Erreur)
+        appeler_native(&nom, self, &contexte, &arguments)
+            .map_err(|erreur| Echec::Erreur(self.enrichir(erreur, a)))
     }
 
     /// Le constructeur d'une classe : champs obligatoires, défauts (évalués à
