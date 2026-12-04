@@ -1966,10 +1966,7 @@ mod tests_runtime {
     /// Les valeurs d'exécution du corpus, dans le même ordre des deux côtés.
     fn valeurs() -> Vec<(&'static str, Valeur)> {
         let personne = classe("Personne", &["Vivant"]);
-        let objet = Rc::new(ObjetNck {
-            classe: personne.clone(),
-            champs: OrdMap::nouveau(),
-        });
+        let objet = ObjetNck::nouveau(personne.clone());
         let classe_personne = personne.clone();
         let enumeration = Rc::new(EnumNck::nouvelle(
             "Couleur",

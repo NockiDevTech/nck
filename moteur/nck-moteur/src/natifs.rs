@@ -732,10 +732,20 @@ pub enum Corps {
     Decl(Rc<DeclFonction>),
     /// Fonction anonyme (`fonction(x): x * 2`).
     Anonyme(Rc<FonctionAnonyme>),
-    /// Méthode liée à un objet (`o.decrire`).
+    /// Méthode liée à un objet (`o.decrire`) : la recherche se fait dans la
+    /// classe de l'objet (dispatch dynamique).
     Liee { objet: Rc<ObjetNck>, nom: String },
+    /// **P3** — méthode du **parent** liée à l'objet (`parent.decrire()` dans
+    /// une méthode redéfinie) : Python capture la fonction du parent
+    /// (`lambda *args: meth(obj, *args)`), d'où ce variant — chercher dans la
+    /// classe de l'objet relancerait la méthode dérivée à l'infini.
+    Heritee { methode: Rc<FonctionNck>, objet: Rc<ObjetNck> },
     /// Pas de corps : méthode abstraite, ou emplacement vide.
     Vide,
+    /// **P3** — fonction ou méthode *utilisée* par l'interpréteur : la
+    /// déclaration AST **et** la portée de définition (Python : la fermeture
+    /// `appeler` capturée par `fabrique_fonction`).
+    User(Rc<crate::interpreteur::FonctionUser>),
 }
 
 impl fmt::Debug for Corps {
@@ -744,8 +754,12 @@ impl fmt::Debug for Corps {
             Corps::Native(nom) => write!(f, "Native({nom})"),
             Corps::Decl(d) => write!(f, "Decl({})", d.nom),
             Corps::Anonyme(_) => write!(f, "Anonyme"),
-            Corps::Liee { objet, nom } => write!(f, "Liee({}.{nom})", objet.classe.nom),
+            Corps::Liee { objet, .. } => write!(f, "Liee({})", objet.classe.nom),
+            Corps::Heritee { objet, methode } => {
+                write!(f, "Heritee({}.{})", objet.classe.nom, methode.nom)
+            }
             Corps::Vide => write!(f, "Vide"),
+            Corps::User(fu) => write!(f, "User({})", fu.decl.nom),
         }
     }
 }
@@ -770,6 +784,22 @@ impl fmt::Debug for FonctionNck {
     }
 }
 
+/// **P3** — Valeur par défaut d'un champ de classe, évaluée **à la création**
+/// (Python : `classe.defauts[nom]` est une fermeture `() -> valeur` capturée
+/// dans l'environnement où la classe est déclarée).
+pub struct DefautChamp {
+    /// Expression du défaut (`= valeur`), évaluée à chaque construction.
+    pub expr: crate::arbre::Expr,
+    /// Portée de déclaration de la classe (la fermeture Python capture `env`).
+    pub env: Rc<RefCell<Env>>,
+}
+
+impl fmt::Debug for DefautChamp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "DefautChamp(…)")
+    }
+}
+
 /// `ClasseNck` (natifs.py) : classe définie par l'utilisateur.
 pub struct ClasseNck {
     pub nom: String,
@@ -778,8 +808,9 @@ pub struct ClasseNck {
     /// Noms des champs, dans l'ordre de déclaration.
     pub champs: Vec<String>,
     pub types_champs: HashMap<String, Type>,
-    /// Valeur par défaut des champs écrits avec `= valeur`.
-    pub defauts: HashMap<String, Valeur>,
+    /// Valeur par défaut des champs écrits avec `= valeur` — **fermetures**
+    /// évaluées à la construction (voir [`DefautChamp`]).
+    pub defauts: HashMap<String, Rc<DefautChamp>>,
     pub methodes: HashMap<String, Rc<FonctionNck>>,
     pub statiques: HashMap<String, Rc<FonctionNck>>,
     pub constantes: HashMap<String, Valeur>,
@@ -801,10 +832,24 @@ impl ClasseNck {
 }
 
 /// `ObjetNck` (natifs.py) : instance d'une classe.
+///
+/// Les champs vivent dans un [`OrdMap`] **partagé** : en NCK, un objet est une
+/// référence mutable (`soi.age += annees` modifie l'objet vu partout), comme le
+/// `dict` Python — d'où le `RefCell`.
 pub struct ObjetNck {
     pub classe: Rc<ClasseNck>,
     /// Champs, dans l'ordre d'insertion — l'affichage en dépend.
-    pub champs: OrdMap,
+    pub champs: Rc<RefCell<OrdMap>>,
+}
+
+impl ObjetNck {
+    /// Un objet neuf et vide.
+    pub fn nouveau(classe: Rc<ClasseNck>) -> Rc<ObjetNck> {
+        Rc::new(ObjetNck {
+            classe,
+            champs: Rc::new(RefCell::new(OrdMap::nouveau())),
+        })
+    }
 }
 
 impl fmt::Debug for ObjetNck {
@@ -840,15 +885,19 @@ impl fmt::Debug for EnumNck {
 
 impl EnumNck {
     pub fn nouvelle(nom: &str, noms: &[String]) -> EnumNck {
+        // `nom_enum` porte le nom de **l'énumération** (Python : `ValeurEnum.enum`),
+        // pas celui de la valeur : `nom_type_valeur`, `vers_texte` et la
+        // comparaison des énumérations en dépendent.
+        let enumeration = nom.to_string();
         EnumNck {
             nom: nom.to_string(),
             valeurs: noms
                 .iter()
                 .enumerate()
-                .map(|(indice, nom)| {
+                .map(|(indice, valeur)| {
                     Rc::new(ValeurEnum {
-                        nom_enum: nom.to_string(),
-                        nom: nom.clone(),
+                        nom_enum: enumeration.clone(),
+                        nom: valeur.clone(),
                         indice,
                     })
                 })
@@ -907,9 +956,13 @@ pub const OPERATEURS_CLASSE: [(&str, &str); 11] = [
 /// [`crate::interpreteur::Interpreteur`] est le seul implémenteur.
 pub trait ExecutionNck {
     /// `methode(objet, …args)` : la méthode reçoit l'objet en premier argument.
+    ///
+    /// L'objet passe par `Rc` : l'interpréteur a besoin du comptage partagé
+    /// pour lier `soi` et vérifier l'appartenance à la classe (un objet d'une
+    /// sous-classe hérite des méthodes, mais l'objet reste lui-même).
     fn appeler_methode(
         &self,
-        objet: &ObjetNck,
+        objet: &Rc<ObjetNck>,
         methode: &str,
         args: &[Valeur],
     ) -> Result<Valeur, ErreurNck>;
@@ -1021,15 +1074,16 @@ pub fn vers_texte(valeur: &Valeur, ex: &dyn ExecutionNck) -> Result<String, Erre
                 };
             }
             if o.classe.nom == "Erreur" || o.classe.ancetres.iter().any(|a| a == "Erreur") {
-                let message = match o.champs.obtenir(&Valeur::texte("message")) {
+                let message = match o.champs.borrow().obtenir(&Valeur::texte("message")) {
                     Some(Valeur::Texte(t)) => t.clone(),
                     Some(autre) => vers_texte(autre, ex)?,
                     None => String::new(),
                 };
                 return Ok(format!("{} : {message}", o.classe.nom));
             }
-            let mut parties = Vec::with_capacity(o.champs.longueur());
-            for (cle, valeur) in o.champs.iter() {
+            let champs = o.champs.borrow();
+            let mut parties = Vec::with_capacity(champs.longueur());
+            for (cle, valeur) in champs.iter() {
                 let nom = match cle {
                     Valeur::Texte(t) => t.clone(),
                     autre => vers_texte(autre, ex)?,
@@ -1111,7 +1165,7 @@ mod tests {
     impl ExecutionNck for SansMethode {
         fn appeler_methode(
             &self,
-            _objet: &ObjetNck,
+            _objet: &Rc<ObjetNck>,
             methode: &str,
             _args: &[Valeur],
         ) -> Result<Valeur, ErreurNck> {
@@ -1260,7 +1314,7 @@ mod tests {
             let ctx = Contexte {
                 fichier: "<test>",
                 arguments: &[],
-                sortie: std::cell::Cell::new(None),
+                sortie: Rc::new(std::cell::Cell::new(None)),
             };
             let ex = SansMethode;
             match appeler_native("intervalle", &ex, &ctx, &valeurs) {
@@ -1455,9 +1509,11 @@ pub struct Contexte<'a> {
     pub fichier: &'a str,
     /// `ARGUMENTS` de natifs.py : les arguments passés après le fichier.
     pub arguments: &'a [String],
-    /// Code de `quitter(code)`, relou par l'interpréteur juste après l'appel :
-    /// en Python, `SystemExit` traverse la pile ; ici on signe la sortie.
-    pub sortie: std::cell::Cell<Option<i64>>,
+    /// Code de `quitter(code)`, posé par la native et **relu par
+    /// l'interpréteur** juste après l'appel : en Python, `SystemExit` traverse
+    /// la pile ; ici on signe la sortie. Partagé (`Rc`) entre l'interpréteur
+    /// et ses sous-interpréteurs de modules, comme `ARGUMENTS`.
+    pub sortie: Rc<std::cell::Cell<Option<i64>>>,
 }
 
 impl Contexte<'_> {
@@ -2903,7 +2959,7 @@ fn json_ecrire(
         }
         Valeur::Objet(objet) => {
             // Un objet devient son dico de champs.
-            let champs = &objet.champs;
+            let champs = objet.champs.borrow();
             if champs.est_vide() {
                 sortie.push_str("{}");
             } else {
@@ -3584,7 +3640,7 @@ mod calibration {
     impl ExecutionNck for Rien {
         fn appeler_methode(
             &self,
-            objet: &ObjetNck,
+            objet: &Rc<ObjetNck>,
             methode: &str,
             _args: &[Valeur],
         ) -> Result<Valeur, ErreurNck> {
@@ -3621,7 +3677,7 @@ mod calibration {
         let ctx = Contexte {
             fichier: "<calibre>",
             arguments: &[],
-            sortie: std::cell::Cell::new(None),
+            sortie: Rc::new(std::cell::Cell::new(None)),
         };
         let Valeur::Liste(paires) = cas else {
             panic!("le fichier de cas doit être une liste");
