@@ -499,6 +499,43 @@ python3 outils/parity_cli.py            # dès que P4 est mergé
 
 ---
 
+## 6bis. Paquet P8 — suppression du moteur Python (décision de l'utilisateur)
+
+**Décision prise le 2026-12-03** : le moteur Python n'est pas supprimé au fil de
+l'avancement des paquets. Il reste la **référence gelée** jusqu'à la fin du
+portage, puis sa suppression devient un paquet à part entière, **après P7**.
+
+Pourquoi pas avant :
+
+- les six bancs `outils/parity_*.py` comparent le Rust au Python **en live** —
+  c'est le mécanisme d'acceptation de chaque paquet, et c'est lui qui a trouvé
+  les neuf bugs de parité de la session P3/P4 ;
+- `modules.py`/`paquets.py` (P5), `analyse.py`/`serveur.py` (P6) et
+  `gui.py`/`documentation.py` (P7) sont la **spécification** des paquets restants ;
+- `tests/test_*.py` (2 018 lignes) est la suite de comportement du langage : la
+  supprimer avant d'avoir un équivalent Rust ferait perdre de la couverture.
+
+Ce que le paquet P8 devra faire, dans cet ordre :
+
+1. **figer les ors** — chaque banc de parité doit pouvoir tourner sans Python.
+   C'est déjà amorcé : `tests/cas_parseur/attendus.rs`, `tests/cas_execution/`,
+   `tests/cas_cli/attendus.rs`. Il manque le mode « ors figés » de
+   `parity_lexeur.py`, `parity_verificateur.py` et `parity_execution.py` ;
+2. **porter la suite de tests** — `tests/test_nck.py` et ses cousins en tests
+   Rust (ou les remplacer par les corpus de parité élargis) ;
+3. **mettre à jour la CI** — `.github/workflows/tests.yml` lance `pytest` ;
+4. **décider de `installateur/`** — PyInstaller embarque `nck/`. Basculer sur le
+   binaire natif est une décision utilisateur (règle du paquet P4 : ne pas
+   toucher `installateur/` sans elle) ;
+5. **supprimer** `nck/`, `tests/test_*.py`, les scripts `fix_*.py` et
+   `arbre_vers_json.py` (ils ne servent qu'à extraire des ors du Python), et
+   récrire les bancs en mode « ors figés ».
+
+Tant que P8 n'est pas fait, le Python doit rester **modifiable à l'identique**
+de `main` : c'est la référence, pas un artefact du portage.
+
+---
+
 ## 7. Définition de « fini » (global, pour l'utilisateur)
 
 - `cargo build --release` : 0 erreur, **0 warning**.
@@ -507,7 +544,8 @@ python3 outils/parity_cli.py            # dès que P4 est mergé
 - Fin-à-fin : `nck-exec` produit des sorties identiques au Python sur tous les
   `exemples/` (hors GUI).
 - Le moteur Python et l'extension VS Code continuent de fonctionner **sans
-  modification** (la référence est intacte).
+  modification** (la référence est intacte) — jusqu'au paquet **P8**, seul
+  autorisé à la supprimer (§ 6bis).
 - Chaque PR contient ses preuves (sorties terminal complètes).
 
 *Bon courage — et parité avant tout. 🦀*
