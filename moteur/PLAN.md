@@ -355,6 +355,57 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
 - **Acceptation** : parité CLI complète ; le binaire `nck` devient utilisable
   en remplacement de l'exécutable PyInstaller (bascule = décision utilisateur,
   ne pas toucher `installateur/`).
+- **État — porté** (même branche que P3). Fait :
+  - `src/cli.rs` : `principal(argv) -> i32` (contrat gelé), `commande_executer`,
+    `commande_verifier`, `repl`, `banniere`, `afficher_erreur`, `lire_fichier`,
+    `erreur_interne`, et l'analyse d'arguments — qui reproduit `argparse` **et
+    ses messages** (option inconnue en première position traitée comme fichier,
+    `executer` en REMAINDER, arguments en trop signalés par le parser principal,
+    option sans valeur, aides de chaque sous-commande au bit près) ;
+  - `src/bin/nck.rs` : passe les arguments et rend le code ; une panique y
+    devient le message d'erreur interne du Python, la trace restant sous
+    `NCK_DEBUG=1` (comme `erreur_interne` côté Python) ;
+  - le REPL conserve la structure du Python : un vérificateur (mode REPL) et un
+    interpréteur créés **une fois pour la session**, vérification ligne à ligne,
+    valeur d'une expression seule affichée, `quitter(code)`, bloc incomplet qui
+    attend la suite ;
+  - `outils/parity_cli.py` : **PARITÉ CLI OK 75/75** — stdout, stderr et code
+    comparés séparément (mélangés, l'ordre dépend du tamponnage de chaque
+    langage), `COLUMNS=80` épinglé pour l'aide d'`argparse` ;
+  - `tests/port_cli.rs` + `tests/cas_cli/attendus.rs` : les 75 cas rejoués par
+    la suite Rust, **sans Python** (ors figés par `--generer`).
+
+  Décisions consignées :
+  - **flux de contrôle du REPL** : rien de neuf — `Signal` (P3) traverse la même
+    voie, `quitter(code)` rendant son code depuis `executer_ligne` ;
+  - **Ctrl-C** : `input()` du Python lève `KeyboardInterrupt` et la session
+    continue ; en Rust, SIGINT tue le processus (130 rendu par le shell). Un
+    gestionnaire de signal demande `sigaction`, donc une dépendance (R3) — écart
+    assumé et documenté dans `cli.rs` ;
+  - **`info`** : un binaire natif n'embarque pas de Python ; la ligne « Python : »
+    le dit, « Paquet : » devient le dossier de l'exécutable et « Autonome » est
+    toujours `oui`. Le script normalise ces trois lignes ;
+  - **aide** : `argparse` se replie à la largeur du terminal. Le natif imprime un
+    texte figé à 80 colonnes (la valeur par défaut quand la sortie n'est pas un
+    terminal) — le script épingle `COLUMNS=80` des deux côtés ;
+  - **commandes non portées** : `init`, `installer`, `desinstaller`, `paquets`
+    (P5) et `serveur` (P6) ont leur analyse d'arguments comparée, leur action
+    rend un message dédié ; le script les écarte avec leur motif.
+
+  Quatre entrées publiques **additives** ont dû joins `src/interpreteur.rs`
+  (dérogation R3 assumée, sans changement de comportement) : sans elles le REPL
+  ne peut ni recréer les crochets du moteur ni revoir l'AST annoté ligne à
+  ligne — `etat_avec_crochets`, `Interpreteur::mettre_annotations`,
+  `Interpreteur::code_sortie`, `Interpreteur::evaluer_expression`.
+
+  Bug P3 corrigé au passage : une native lève ses erreurs **sans** nœud et
+  `e_appel` ne les repositionnait pas — `verifier(faux, "non")` affichait
+  `--> fichier:0:0` au lieu de la position de l'appel (le `enrichir` du Python).
+
+  Verdict : `cargo test` vert sans avertissement (143 tests dont 1 de parité
+  CLI couvrant 75 cas), `parity_cli.py` 75/75, `parity_execution.py` 23/23,
+  `parity_verificateur.py` 1498 cas, `parity_parseur.py` 237/237,
+  `parity_lexeur.py` 34/34.
 
 ### P5 — Modules + paquets (`nck/modules.py` ~3,9 Ko + `nck/paquets.py` ~17 Ko)
 

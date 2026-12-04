@@ -45,7 +45,10 @@ RACINE = Path(__file__).resolve().parent.parent
 MOTEUR = RACINE / "moteur" / "nck-moteur"
 #: `target/` est à la racine `moteur/` (espace de travail Cargo commun).
 BIN = RACINE / "moteur" / "target" / "debug" / "nck"
-ATTENDUS = MOTEUR / "tests" / "cas_cli" / "attendus.json"
+#: Les ors du Python, en **source Rust** : la convention du dépôt pour les
+#: corpus de tests (`fix_parseur.py` écrit `tests/cas_parseur/attendus.rs`).
+#: Une table Rust évite un lecteur JSON maison dans `tests/port_cli.rs`.
+ATTENDUS = MOTEUR / "tests" / "cas_cli" / "attendus.rs"
 
 #: Largeur imposée à l'aide d'`argparse` (valeur par défaut quand la sortie
 #: n'est pas un terminal — celle que le natif reproduit).
@@ -247,8 +250,14 @@ def comparer(cas_: dict, verbeux: bool) -> tuple[bool, str]:
     return False, "\n".join(detail)
 
 
+def littéral(texte: str) -> str:
+    """Littéral Rust en chaîne brute, avec le texte exact."""
+    assert '"#' not in texte, "le texte contient \"# — échapper avant de figer"
+    return f'r#"{texte}"#'
+
+
 def generer() -> int:
-    """Fige les sorties du moteur Python : `tests/cas_cli/attendus.json`."""
+    """Fige les sorties du moteur Python : `tests/cas_cli/attendus.rs`."""
     ATTENDUS.parent.mkdir(parents=True, exist_ok=True)
     entrees = []
     for cas_ in cas():
@@ -256,18 +265,44 @@ def generer() -> int:
         if motif:
             continue
         stdout, stderr, code = jouer([sys.executable, "-m", "nck", *cas_["argv"]], cas_["entree"])
-        entrees.append({
-            "nom": cas_["nom"],
-            "argv": cas_["argv"],
-            "entree": cas_["entree"],
-            "stdout": normaliser(stdout),
-            "stderr": normaliser(stderr),
-            "code": code,
-        })
-    ATTENDUS.write_text(
-        json.dumps({"colonnes": COLONNES, "cas": entrees}, ensure_ascii=False, indent=1) + "\n",
-        encoding="utf-8",
-    )
+        entrees.append((cas_["nom"], cas_["argv"], cas_["entree"],
+                        normaliser(stdout), normaliser(stderr), code))
+
+    lignes = [
+        '//! Sorties du moteur **Python de référence**, figées par',
+        '//! `python3 outils/parity_cli.py --generer` — ne pas éditer à la main.',
+        '//!',
+        '//! Soumises au binaire `nck` par `tests/port_cli.rs`. Les valeurs qui',
+        '//! dépendent de la machine (chemin de l\'installation, lignes de `info`)',
+        '//! sont déjà remplacées par leur gabarit, comme dans `parity_cli.py`.',
+        '',
+        '/// Un cas de la ligne de commande.',
+        'pub struct Cas {',
+        '    pub nom: &\'static str,',
+        '    pub argv: &\'static [&\'static str],',
+        '    pub entree: &\'static str,',
+        '    pub stdout: &\'static str,',
+        '    pub stderr: &\'static str,',
+        '    pub code: i64,',
+        '}',
+        '',
+        '/// Les cas, dans l\'ordre de `outils/parity_cli.py`.',
+        'pub const CAS: &[Cas] = &[',
+    ]
+    for nom, argv, entree, stdout, stderr, code in entrees:
+        arguments = ", ".join(littéral(a) for a in argv)
+        lignes += [
+            '    Cas {',
+            f'        nom: {littéral(nom)},',
+            f'        argv: &[{arguments}],',
+            f'        entree: {littéral(entree)},',
+            f'        stdout: {littéral(stdout)},',
+            f'        stderr: {littéral(stderr)},',
+            f'        code: {code},',
+            '    },',
+        ]
+    lignes += ['];', '']
+    ATTENDUS.write_text("\n".join(lignes), encoding="utf-8")
     print(f"{len(entrees)} cas figés dans {ATTENDUS.relative_to(RACINE)}")
     return 0
 
