@@ -10,25 +10,35 @@ appelait ça « moteur C reporté », repris ici en Rust avec sécurité mémoir
 > gelés, critères d'acceptation, ordre de merge. Le présent README ne donne que
 > l'essentiel.
 
-## État — paquet P0 (socle) terminé
+## État — paquets P0 à P4 portés
 
-- `src/erreurs.rs` ← `nck/erreurs.py` (espèces d'erreurs, `formater` avec
-  extrait de source, `splitlines` équivalent Python)
-- `src/lexeur.rs` ← `nck/lexeur.py` (34 mots-clés, opérateurs gloutons,
-  nombres/chaînes/échappements/multi-lignes déindentés/textes formatés `f"…"`,
-  commentaires) — messages et positions identiques au Python
-- `src/arbre.rs` ← `nck/arbre.py` — **contrat AST partagé, gelé** (structs
-  miroir, énums exhaustifs `Expr`/`Instr`, `ValeurLitteral`, trait `Positionne`)
-- 12 stubs documentés (parseur, types_nck, verificateur, interpreteur, natifs,
-  cli, modules, paquets, analyse, serveur, gui, documentation) : chaque stub
-  indique son paquet possesseur
-- Binaire de debug `nck-jetons` (dump JSON des jetons)
-- **45 tests** verts (unitaires + intégration sur fixtures `tests/cas/`)
-- Parité en live : `outils/parity_lexeur.py` → **34/34 fichiers identiques**
+| Paquet | Contenu | Bancs de parité |
+|--------|---------|-----------------|
+| P0 | `erreurs.rs`, `lexeur.rs`, `arbre.rs` (AST gelé) | `parity_lexeur.py` → 34/34 |
+| P1 | `parseur.rs` (+ binaire `nck-arbre`) | `parity_parseur.py` → 237/237 |
+| P2 | `types_nck.rs`, `verificateur.rs` (+ `nck-verif`) | `parity_verificateur.py` → 1498 cas |
+| P3 | `natifs.rs` (80 natives, BigInt, `OrdMap`), `interpreteur.rs`, `bin/nck-exec.rs` | `parity_execution.py` → 24/24, `--natifs` → 222/222 |
+| P4 | `cli.rs`, `bin/nck.rs` (exécution, `verifier`, REPL, `info`) | `parity_cli.py` → 77/77 |
 
-Paquets suivants : P1 parseur → P2 types+vérificateur → P3 interpréteur+natifs
-→ P4 CLI → P5 modules+paquets → P6 serveur d'analyse → P7 GUI+doc.
-Détail complet, contrats et pièges : [`PLAN.md`](PLAN.md).
+`cargo test` : **143 tests**, zéro avertissement. Restent P5 (`modules.py`,
+`paquets.py`), P6 (`analyse.py`, `serveur.py`) et P7 (`gui.py`,
+`documentation.py`) : les commandes `nck init`, `nck installer`,
+`nck desinstaller`, `nck paquets` et `nck serveur` existent côté Rust mais
+rendent « pas encore porté ».
+
+### Essayer le moteur
+
+```bash
+cd moteur && cargo build --bin nck          # puis, depuis la racine du dépôt :
+./moteur/target/debug/nck exemples/essai.nck     # exécute un programme
+./moteur/target/debug/nck verifier exemples/essai.nck
+./moteur/target/debug/nck                        # bannière puis mode interactif
+```
+
+`exemples/essai.nck` est un petit programme d'essai (variables, fonction
+récursive, entiers au-delà de 64 bits, listes, dictionnaires, classe avec
+héritage, `essayer`/`attraper`) : il fait partie du corpus de parité, sa sortie
+est donc comparée au moteur Python à chaque passage des bancs.
 
 ## Règle d'or : la parité
 
@@ -42,9 +52,18 @@ tests ; les or sont extraits du Python puis verrouillés côté Rust.
 ```bash
 cd moteur
 cargo build          # 0 erreur, 0 warning exigés
-cargo test           # 45 tests à l'état P0 (plus au fil des paquets)
-cd .. && python3 outils/parity_lexeur.py
+cargo test           # 143 tests (plus au fil des paquets)
+cd ..
+python3 outils/parity_cli.py           # CLI + REPL contre `python3 -m nck`
+python3 outils/parity_execution.py     # programmes : stdout, stderr, code
+python3 outils/parity_verificateur.py  # 1498 cas (espèce, message, position)
+python3 outils/parity_parseur.py       # AST et erreurs de syntaxe
+python3 outils/parity_lexeur.py        # jetons
 ```
+
+Les scripts comparent le Rust au moteur Python **en live** : ils exigent
+`python3` et, dans la sandbox Arena, la toolchain du paragraphe suivant sur le
+`PATH` (ils l'appellent autrement).
 
 Développé avec rustc 1.88.0 (édition 2021) ; toute version ≥ 1.70 convient.
 **Zéro dépendance externe** (contrainte d'environnement : crates.io
@@ -52,15 +71,22 @@ inaccessible — voir PLAN.md R3).
 
 ### Toolchain en environnement restreint (sandbox Arena)
 
-Quand `static.rust-lang.org`/`crates.io` sont inaccessibles mais que
-`registry.npmjs.org` l'est, les composants officiels Rust sont redistribués par
-les paquets npm `@rustbin/rustc-1.88.0-x86_64-unknown-linux-gnu`,
-`@rustbin/cargo-1.88.0-x86_64-unknown-linux-gnu` et
-`@rustbin/rust-std-1.88.0-x86_64-unknown-linux-gnu` : télécharger les
-`.tgz`, dépaqueter `package/rustc/`, `package/cargo/` et
-`package/rust-std-x86_64-unknown-linux-gnu/` dans un même préfixe
-(`bin/`, `lib/`, `share/`), puis mettre `bin/` sur le PATH.
-Dans un environnement normal : `rustup` simplement.
+`static.rust-lang.org` et `crates.io` sont inaccessibles ; le paquet PyPI
+`rustc-bin` redistribue les composants officiels. La toolchain vit dans `/tmp`
+et **disparaît à chaque recréation de la sandbox** (~10 s à réinstaller) :
+
+```bash
+python3 -m pip install --target /tmp/rusttc rustc-bin
+mkdir -p /tmp/cargo-home
+printf '[build]\nrustflags = ["-Clink-self-contained=no", "-Clink-arg=-fuse-ld=bfd"]\n' \
+    > /tmp/cargo-home/config.toml
+export PATH=/tmp/rusttc/rust/bin:$PATH CARGO_HOME=/tmp/cargo-home
+cargo --version          # rustc 1.100.1
+```
+
+Sans le `config.toml`, l'édition de liens échoue. `target/` est à la racine
+`moteur/` (espace de travail Cargo commun). Dans un environnement normal :
+`rustup` simplement, et aucun de ces réglages.
 
 ## Conventions
 
