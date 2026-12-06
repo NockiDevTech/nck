@@ -201,10 +201,51 @@ def preparer_archives():
                     archive.writestr(entree, contenu)
 
 
+def preparer_archives_piegees():
+    """Les archives que le test Rust `extraire_refuse_ce_que_python_refuse`
+    soumet : valide, symlink, évasions, doublon, extension, sans manifeste."""
+    import zipfile
+    dossier = "/tmp/archives_pieges"
+    shutil.rmtree(dossier, ignore_errors=True)
+    os.makedirs(dossier, exist_ok=True)
+    manifeste = json.dumps({"nom": "x", "version": "1.0.0", "point_entree": "module.nck",
+                            "dependances": {}}, indent=2) + "\n"
+
+    def zip_de(entrees, chemin):
+        with zipfile.ZipFile(chemin, "w", zipfile.ZIP_DEFLATED) as archive:
+            for entree in entrees:
+                if isinstance(entree, zipfile.ZipInfo):
+                    archive.writestr(entree, "")
+                else:
+                    archive.writestr(*entree)
+
+    zip_de([("paquet.json", manifeste), ("module.nck", "ecriture(1)\n"),
+            ("sous/a.txt", "texte\n"), ("LICENSE", "MIT\n"), ("sous/", "")],
+           os.path.join(dossier, "valide.zip"))
+    lien = zipfile.ZipInfo("lien.nck")
+    lien.external_attr = 0o120777 << 16
+    lien.create_system = 3
+    zip_de([("paquet.json", manifeste), lien], os.path.join(dossier, "symlink.zip"))
+    special = zipfile.ZipInfo("bidon.nck")
+    special.external_attr = 0o060644 << 16
+    special.create_system = 3
+    zip_de([("paquet.json", manifeste), special], os.path.join(dossier, "special.zip"))
+    for nom, etiquette in (("../evasion.nck", "evasion"), ("/abs.nck", "absolu"),
+                           ("a\\b.nck", "antislash")):
+        zip_de([("paquet.json", manifeste), (nom, "x")], os.path.join(dossier, f"{etiquette}.zip"))
+    zip_de([("paquet.json", manifeste), ("A.nck", "1"), ("a.nck", "2")],
+           os.path.join(dossier, "doublon.zip"))
+    zip_de([("paquet.json", manifeste), ("script.py", "print(1)")],
+           os.path.join(dossier, "extension.zip"))
+    zip_de([("module.nck", "ecriture(1)\n")], os.path.join(dossier, "sans-manifeste.zip"))
+    zip_de([("paquet.json", manifeste)], os.path.join(dossier, "sans-entree.zip"))
+
+
 def parite(verbeux):
     if not os.path.exists(EXECUTABLE):
         construire_binaire()
     preparer_archives()
+    preparer_archives_piegees()
     total = 0
     ecart = 0
     for titre, scene, commandes in SCENES:

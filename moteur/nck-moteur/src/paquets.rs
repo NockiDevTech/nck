@@ -490,7 +490,9 @@ fn lire_annuaire(contenu: &[u8]) -> Result<Vec<EntreeZip>, ErreurPaquet> {
         let nom_len = mot(28)? as usize;
         let extra_len = mot(30)? as usize;
         let commentaire_len = mot(32)? as usize;
-        let mode_externe = champ(38)?;
+        // Python expose `external_attr >> 16` : les 16 bits hauts portent le
+        // `st_mode` Unix, les bas le drapeau « dossier » de MS-DOS.
+        let mode_externe = champ(38)? >> 16;
         let decalage = champ(42)? as usize;
         let nom_brut = contenu
             .get(position + 46..position + 46 + nom_len)
@@ -779,16 +781,89 @@ pub fn crc32(contenu: &[u8]) -> u32 {
     !crc
 }
 
+// ---------------------------------------------------------------- extraction
+
+/// Les extensions qu'un paquet peut livrer : **100 % NCK**, rien d'exécutable.
+const EXTENSIONS: [&str; 4] = [".nck", ".json", ".md", ".txt"];
+const LICENCES: [&str; 2] = ["LICENSE", "LICENCE"];
+/// Limites de `_extraire` : 5000 entrées, 50 Mio décompressés.
+const MAX_ENTREES: usize = 5000;
+
+/// `_extraire` : valide l'archive et l'écrit dans `destination`. Rend le
+/// manifeste validé, ou l'`ErreurPaquet` que la CLI présente sans trace.
+pub fn extraire(contenu: &[u8], destination: &Path) -> Result<Json, ErreurPaquet> {
+    let archive = Archive::ouvrir(contenu.to_vec())?;
+    let total: u64 = archive.entrees.iter().map(|entree| entree.taille).sum();
+    if archive.entrees.len() > MAX_ENTREES || total > MAX_EXTRAIT as u64 {
+        return Err(ErreurPaquet::nouveau(
+            "archive trop volumineuse après décompression",
+        ));
+    }
+    let mut vus: BTreeSet<String> = BTreeSet::new();
+    for entree in &archive.entrees {
+        // Le nom **brut** : `zipfile` tronquerait les NUL et normaliserait les
+        // antislashs, ce que l'archive ne doit pas pouvoir exploiter.
+        let nom = entree.nom.trim_end_matches('/');
+        let segments = chemin_sur(nom)?;
+        let cle = nom.to_lowercase();
+        if !vus.insert(cle) {
+            return Err(ErreurPaquet::nouveau(format!(
+                "entrée dupliquée dans l'archive : {nom}"
+            )));
+        }
+        // `stat.S_ISLNK(mode)` ou un type ni fichier ni dossier : refusé.
+        // Masque des bits de type `st_mode` : `S_IFMT`, écrit en hexadécimal
+        // pour ne pas confondre avec `0o170000` (qui vaut `0xF000` en octal).
+        let type_fichier = entree.mode & 0xF000;
+        if type_fichier == 0xA000 || !matches!(type_fichier, 0 | 0x8000 | 0x4000) {
+            return Err(ErreurPaquet::nouveau(
+                "liens et fichiers spéciaux interdits dans un paquet",
+            ));
+        }
+        if !entree.est_dossier() && !extension_livrable(nom) {
+            return Err(ErreurPaquet::nouveau(format!(
+                "fichier non portable interdit : {nom} (paquets 100 % NCK)"
+            )));
+        }
+        let mut cible = destination.to_path_buf();
+        for segment in &segments {
+            cible.push(segment);
+        }
+        if entree.est_dossier() {
+            std::fs::create_dir_all(&cible)
+                .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+        } else {
+            let octets = archive.lire(entree)?;
+            if let Some(parent) = cible.parent() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+            }
+            std::fs::write(&cible, octets)
+                .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+        }
+    }
+    // L'archive doit être un paquet : manifeste valide, point d'entrée présent.
+    let manifeste = valider_manifeste(&lire_json(&destination.join(MANIFESTE))?)?;
+    entree_paquet(destination)?;
+    Ok(manifeste)
+}
+
+/// `relatif.suffix.lower()` dans les extensions, ou une licence sans extension.
+fn extension_livrable(nom: &str) -> bool {
+    let minuscule = nom.to_lowercase();
+    EXTENSIONS.iter().any(|extension| minuscule.ends_with(extension))
+        || nom.rsplit('/').next().is_some_and(|base| LICENCES.contains(&base))
+}
+
 // =============================================================== manifestes
 
 /// [`lire_json`] : le fichier doit contenir un **objet** JSON.
 pub fn lire_json(chemin: &Path) -> Result<Json, ErreurPaquet> {
     let brut = std::fs::read(chemin).map_err(|erreur| {
-        // Python colle le message de l'OS : « No such file or directory ».
         ErreurPaquet::nouveau(format!(
             "impossible de lire {} : {}",
             chemin.display(),
-            message_os(&erreur)
+            message_os(&erreur, chemin)
         ))
     })?;
     let texte = String::from_utf8(brut).map_err(|erreur| {
@@ -810,15 +885,20 @@ pub fn lire_json(chemin: &Path) -> Result<Json, ErreurPaquet> {
     Ok(valeur)
 }
 
-/// Le message de l'`OSError` de Python pour les deux cas qui comptent ici.
-/// `std::io::Error` n'expose pas le `strerror` : on le nomme pour rester
-/// lisible, sans prétendre à la parité mot pour mot des erreurs système.
-fn message_os(erreur: &std::io::Error) -> String {
+/// Le message d'`OSError` de Python : `[Errno N] strerror: 'chemin'`. Les trois
+/// cas qui comptent ici sont nommés ; les autres gardent le message de Rust
+/// (le texte exact du système n'est pas exposé par la bibliothèque standard).
+fn message_os(erreur: &std::io::Error, chemin: &Path) -> String {
+    let chemin = chemin.display().to_string();
     match erreur.kind() {
-        std::io::ErrorKind::NotFound => "No such file or directory".to_string(),
-        std::io::ErrorKind::PermissionDenied => "Permission denied".to_string(),
-        std::io::ErrorKind::IsADirectory => "Is a directory".to_string(),
-        _ => erreur.to_string(),
+        std::io::ErrorKind::NotFound => {
+            format!("[Errno 2] No such file or directory: '{chemin}'")
+        }
+        std::io::ErrorKind::PermissionDenied => {
+            format!("[Errno 13] Permission denied: '{chemin}'")
+        }
+        std::io::ErrorKind::IsADirectory => format!("[Errno 21] Is a directory: '{chemin}'"),
+        _ => format!("{}: '{chemin}'", erreur),
     }
 }
 
@@ -2104,6 +2184,49 @@ mod tests_zip {
         }
     }
 
+
+    /// Les archives piégées : le message de Python, à la lettre.
+    /// Les dossiers temporaires (`<TMP>`) diffèrent par nature.
+    #[test]
+    fn extraire_refuse_ce_que_python_refuse() {
+        let cas: &[(&str, Option<&str>)] = &[
+            ("/tmp/archives_pieges/absolu.zip", Some("chemin de paquet interdit : '/abs.nck'")),
+            ("/tmp/archives_pieges/antislash.zip", Some("chemin de paquet interdit : 'a\\\\b.nck'")),
+            ("/tmp/archives_pieges/doublon.zip", Some("entrée dupliquée dans l'archive : a.nck")),
+            ("/tmp/archives_pieges/evasion.zip", Some("chemin de paquet interdit : '../evasion.nck'")),
+            ("/tmp/archives_pieges/extension.zip", Some("fichier non portable interdit : script.py (paquets 100 % NCK)")),
+            ("/tmp/archives_pieges/sans-entree.zip", Some("point d'entrée introuvable ou hors du paquet : <TMP>/module.nck")),
+            ("/tmp/archives_pieges/sans-manifeste.zip", Some("impossible de lire <TMP>/paquet.json : [Errno 2] No such file or directory: '<TMP>/paquet.json'")),
+            ("/tmp/archives_pieges/special.zip", Some("liens et fichiers spéciaux interdits dans un paquet")),
+            ("/tmp/archives_pieges/symlink.zip", Some("liens et fichiers spéciaux interdits dans un paquet")),
+            ("/tmp/archives_pieges/valide.zip", None),
+        ];
+        for (chemin, attendu) in cas {
+            let contenu = std::fs::read(chemin).unwrap_or_else(|e| panic!("{chemin} : {e}"));
+            let temporaire = std::env::temp_dir()
+                .join(format!("nck-test-extraire-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&temporaire);
+            std::fs::create_dir_all(&temporaire).expect("dossier de test");
+            let resultat = extraire(&contenu, &temporaire);
+            let temporaire_texte = temporaire.display().to_string();
+            match (resultat, attendu) {
+                (Ok(manifeste), None) => {
+                    assert_eq!(manifeste.texte("nom"), Some("x"), "{chemin}");
+                    assert!(temporaire.join("module.nck").is_file(), "{chemin}");
+                    assert!(temporaire.join("sous/a.txt").is_file(), "{chemin}");
+                    assert!(temporaire.join("LICENSE").is_file(), "{chemin}");
+                }
+                (Err(erreur), Some(attendu)) => {
+                    let message = erreur.message.replace(&temporaire_texte, "<TMP>");
+                    assert_eq!(message, *attendu, "{chemin}")
+                }
+                (resultat, attendu) => panic!("{chemin} : attendu {attendu:?}, obtenu {resultat:?}"),
+            }
+            let _ = std::fs::remove_dir_all(&temporaire);
+            assert!(!temporaire.exists(), "le dossier de test doit être nettoyé");
+        }
+    }
+
     /// CRC-32 : la table de `zlib.crc32`.
     #[test]
     fn crc32_identique_a_zlib() {
@@ -2114,3 +2237,4 @@ mod tests_zip {
         assert_eq!(crc32(&(0..=255u8).collect::<Vec<_>>()), 0x29058c73);
     }
 }
+
