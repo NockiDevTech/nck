@@ -639,12 +639,49 @@ pub fn principal(args: &[String]) -> i32 {
         Demande::Verifier { fichier } => commande_verifier(&fichier),
         Demande::Info => commande_info(),
         Demande::Repl => repl(),
-        // `serveur.py` (P6), `paquets.py` (P5) : l'analyse d'arguments est déjà
-        // fidèle, l'action attend son paquet.
-        Demande::Serveur | Demande::Init { .. } | Demande::Installer { .. } => {
-            non_portee("serveur")
+        // `serveur.py` (P6) : l'analyse d'arguments est déjà fidèle, l'action
+        // attend son paquet.
+        Demande::Serveur => non_portee("serveur"),
+        Demande::Init { nom } => commande_init(nom.as_deref()),
+        Demande::Paquets => commande_paquets(),
+        // `paquets.py` (P5) : installation et désinstallation attendent ZIP et
+        // SHA-256 (tranche suivante).
+        Demande::Installer { .. } | Demande::Desinstaller { .. } => non_portee("paquets"),
+    }
+}
+
+/// `cli.main`, branche `init` : crée `paquet.json` et `module.nck`.
+fn commande_init(nom: Option<&str>) -> i32 {
+    match crate::paquets::initialiser(nom) {
+        Ok(chemin) => {
+            ecrire_ligne(&format!("Projet créé : {}", chemin.display()));
+            0
         }
-        Demande::Desinstaller { .. } | Demande::Paquets => non_portee("paquets"),
+        Err(erreur) => {
+            // Python attrape `(ErreurPaquet, OSError)` ici.
+            ecrire_erreur(&format!("Erreur : {erreur}"));
+            1
+        }
+    }
+}
+
+/// `cli.main`, branche `paquets` : dépendances directes et transitives.
+fn commande_paquets() -> i32 {
+    match crate::paquets::lister() {
+        Ok(lignes) => {
+            if lignes.is_empty() {
+                ecrire_ligne("Aucun paquet installé.");
+            } else {
+                for ligne in lignes {
+                    ecrire_ligne(&ligne);
+                }
+            }
+            0
+        }
+        Err(erreur) => {
+            ecrire_erreur(&format!("Erreur : {erreur}"));
+            1
+        }
     }
 }
 

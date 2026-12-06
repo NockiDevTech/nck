@@ -95,11 +95,29 @@ impl ResolveurModules for ChargeurNck {
                     "paquet introuvable : \"{chemin}\" ; essayez `nck installer {chemin}`"
                 )));
             };
-            // Le dossier existe : `entree_paquet` (paquets.py) est du P5.
-            return Err(erreur(format!(
-                "le paquet « {chemin} » (trouvé dans {}) demande le système de paquets — paquet P5, pas encore porté",
-                dossier.display()
-            )));
+            // `entree_paquet` valide le manifeste et vérifie que le point
+            // d'entrée est bien **dans** le paquet : `ErreurPaquet` devient
+            // l'`ErreurType` du Python, au nœud de l'`importer`.
+            let cible = crate::paquets::entree_paquet(dossier).map_err(|exc| erreur(exc.message))?;
+            let absolu = absolutiser(&cible.to_string_lossy());
+            {
+                let modules = self.modules.borrow();
+                if let Some(m) = modules.get(&absolu) {
+                    return Ok(m.clone());
+                }
+            }
+            let source = std::fs::read_to_string(&cible).map_err(|exc| {
+                erreur(format!(
+                    "impossible de lire le module \"{chemin}\" : {exc}"
+                ))
+            })?;
+            let mut module = ModuleCharge::nouveau(absolu.clone());
+            // Le module porte le nom du paquet, tirets devenus soulignés :
+            // `importer maths-plus` s'utilise `maths_plus.carre(3)`.
+            module.nom = chemin.replace('-', "_");
+            module.source = Some(source);
+            self.modules.borrow_mut().insert(absolu, module.clone());
+            return Ok(module);
         }
 
         if !chemin.ends_with(".nck") {
