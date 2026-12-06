@@ -56,7 +56,18 @@ class HorsPortee(Exception):
 
 
 def _pos(noeud) -> dict:
-    return {"ligne": noeud.ligne, "colonne": noeud.colonne}
+    """Position du nœud + `position_nom` / `position_nom2` (P6).
+
+    Ces attributs sont posés dynamiquement par `parseur.py` ; ils portent la
+    position du **nom** déclaré, celle que l'éditeur utilise. On les exporte
+    pour que le vérificateur Rust les reçoive et les compare.
+    """
+    sortie = {"ligne": noeud.ligne, "colonne": noeud.colonne}
+    for cle in ("position_nom", "position_nom2"):
+        pos = getattr(noeud, cle, None)
+        if pos is not None:
+            sortie[cle] = [pos[0], pos[1]]
+    return sortie
 
 
 def _annot(annot) -> dict | None:

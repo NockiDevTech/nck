@@ -94,8 +94,39 @@ def nombre_rust(v) -> str:
     raise TypeError(f"littéral non géré : {type(v).__name__} ({v!r})")
 
 
+def option_pos(noeud, attribut: str) -> str:
+    """`position_nom` / `position_nom2` (P6) en littéral Rust `Option`."""
+    valeur = getattr(noeud, attribut, None)
+    if valeur is None:
+        return "None"
+    return f"Some(({valeur[0]}, {valeur[1]}))"
+
+
+# Nœuds de `arbre.rs` qui portent `position_nom` (extension additive P6).
+PORTENT_POSITION_NOM = {
+    "DeclVariable",
+    "DeclMultiple",
+    "Pour",
+    "DeclEnum",
+    "DeclClasse",
+    "Attraper",
+    "DeclFonction",
+}
+
+
 def pos(noeud) -> str:
-    return f"ligne: {noeud.ligne}, colonne: {noeud.colonne}"
+    """Position du nœud, **puis** `position_nom`/`position_nom2` (P6).
+
+    Seules les structures listées dans `PORTENT_POSITION_NOM` ont le champ
+    côté Rust ; pour les autres, seul `ligne`/`colonne` est émis.
+    """
+    base = f"ligne: {noeud.ligne}, colonne: {noeud.colonne}"
+    if type(noeud).__name__ not in PORTENT_POSITION_NOM:
+        return base
+    sortie = f"position_nom: {option_pos(noeud, 'position_nom')}, {base}"
+    if hasattr(noeud, "position_nom2"):
+        sortie += f", position_nom2: {option_pos(noeud, 'position_nom2')}"
+    return sortie
 
 
 def e_type_annot(t) -> str:

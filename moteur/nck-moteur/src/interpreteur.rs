@@ -1378,6 +1378,7 @@ impl Interpreteur {
                 decorateurs: Vec::new(),
                 statique: false,
                 abstraite: false,
+                position_nom: f.position_nom,
                 ligne: f.ligne,
                 colonne: f.colonne,
             }),
@@ -2364,6 +2365,8 @@ fn decl_de_fonction_anonyme(fa: &FonctionAnonyme) -> DeclFonction {
         decorateurs: Vec::new(),
         statique: false,
         abstraite: false,
+        // Une fonction anonyme n'a pas de jeton de nom : pas de `position_nom`.
+        position_nom: None,
         ligne: fa.ligne,
         colonne: fa.colonne,
     }

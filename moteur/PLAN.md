@@ -471,6 +471,20 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
   (initialisation, diagnostics, complétion, survol) envoyées aux deux serveurs
   → réponses identiques sur fixtures. Validation manuelle de l'extension par
   l'utilisateur en fin de paquet.
+- **Extension additive de l'AST (accord utilisateur, 2026-12-06)** : la parité
+  des **positions d'éditeur** ne pouvait pas être obtenue sans `position_nom`
+  et `position_nom2`, attributs dynamiques de `parseur.py`. Ils sont devenus
+  des champs `Option<(usize, usize)>` sur `DeclVariable`, `DeclMultiple`,
+  `Pour` (`position_nom2` comprise), `DeclEnum`, `DeclClasse`, `Attraper` et
+  `DeclFonction`. `Verificateur::declarer_a` sépare la position du **nœud**
+  (celle que pointe l'erreur « déjà déclaré ») de celle du **nom** (symbole et
+  enregistrement) — c'est cette distinction qui a corrigé six cas du banc
+  vérificateur (`e06`, `e30`, `e53`, `e91`, `e92`, `e93`).
+- **Preuve** : `outils/parity_analyse.py` génère le corpus (6 scènes,
+  31 requêtes, **58 enregistrements**) puis lance `cargo test --lib
+  tests_analyse`. Les trois tests comparent les réponses JSON **et** chaque
+  enregistrement champ par champ : c'est la vérification de *toutes* les
+  positions, pas seulement des requêtes du corpus.
 
 ### P7 — GUI + documentation (`nck/gui.py` ~20 Ko + `nck/documentation.py` ~15,3 Ko)
 

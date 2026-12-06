@@ -15,6 +15,15 @@
 //! - `Litteral.valeur` (`object` en Python) devient l'énumérateur
 //!   [`ValeurLitteral`] : le parseur produit des `int`, `float`, `str`,
 //!   `True`, `False`, `None` (vérifié dans `nck/parseur.py`) ;
+//! - **extension P6 (accord utilisateur, 2026-12-06)** : `position_nom` et
+//!   `position_nom2` — attributs **dynamiques** posés par `parseur.py` — sont
+//!   devenus des champs `Option<(usize, usize)>` sur les sept structures
+//!   concernées (`DeclVariable`, `DeclMultiple`, `Pour`, `DeclEnum`,
+//!   `DeclClasse`, `Attraper`, `DeclFonction`). Ils portent la position du
+//!   **nom** déclaré, celle que l'éditeur utilise ; sans eux, les
+//!   enregistrements de P6 divergeaient du Python. Les champs sont
+//!   `Option` : `None` = « le Python ne le pose pas » (`DeclMultiple`), et
+//!   aucune structure existante n'est réordonnée ;
 //! - les unions `Expr` et `Instr` deviennent des énumérateurs **exhaustifs**.
 //!   Les annotations Python sont incomplètes (elles omettent des classes
 //!   réellement produites) ; le portage les complète :
@@ -232,6 +241,10 @@ pub struct DeclVariable {
     pub type_annot: Option<TypeAnnot>,
     pub valeur: Option<Box<Expr>>,
     pub constante: bool,
+    /// **Additif (P6)** : position du **nom** — Python : `noeud.position_nom`,
+    /// posé par `parseur.py`. `None` quand le nom n'a pas de jeton propre
+    /// (`variable a, b` : voir `positions`).
+    pub position_nom: Option<(usize, usize)>,
     pub ligne: usize,
     pub colonne: usize,
 }
@@ -245,6 +258,10 @@ pub struct DeclMultiple {
     pub constante: bool,
     /// Position (ligne, colonne) de chaque nom.
     pub positions: Vec<(usize, usize)>,
+    /// **Additif (P6)** : position du **nom** — Python : `noeud.position_nom`,
+    /// posé par `parseur.py`. `None` quand le nom n'a pas de jeton propre
+    /// (`variable a, b` : voir `positions`).
+    pub position_nom: Option<(usize, usize)>,
     pub ligne: usize,
     pub colonne: usize,
 }
@@ -265,6 +282,10 @@ pub struct DeclEnum {
     pub valeurs: Vec<String>,
     /// Position (ligne, colonne) de chaque valeur.
     pub positions: Vec<(usize, usize)>,
+    /// **Additif (P6)** : position du **nom** — Python : `noeud.position_nom`,
+    /// posé par `parseur.py`. `None` quand le nom n'a pas de jeton propre
+    /// (`variable a, b` : voir `positions`).
+    pub position_nom: Option<(usize, usize)>,
     pub ligne: usize,
     pub colonne: usize,
 }
@@ -330,6 +351,13 @@ pub struct Pour {
     pub corps: Bloc,
     /// Seconde variable (`pour i, x dans` / `pour cle, valeur dans`).
     pub variable2: Option<String>,
+    /// **Additif (P6)** : position du **nom** — Python : `noeud.position_nom`,
+    /// posé par `parseur.py`. `None` quand le nom n'a pas de jeton propre
+    /// (`variable a, b` : voir `positions`).
+    pub position_nom: Option<(usize, usize)>,
+    /// **Additif (P6)** : position du nom de la **seconde** variable —
+    /// Python : `noeud.position_nom2` (`pour i, x dans`).
+    pub position_nom2: Option<(usize, usize)>,
     pub ligne: usize,
     pub colonne: usize,
 }
@@ -377,6 +405,10 @@ pub struct DeclFonction {
     pub decorateurs: Vec<Expr>,
     pub statique: bool,
     pub abstraite: bool,
+    /// **Additif (P6)** : position du **nom** — Python : `noeud.position_nom`,
+    /// posé par `parseur.py`. `None` quand le nom n'a pas de jeton propre
+    /// (`variable a, b` : voir `positions`).
+    pub position_nom: Option<(usize, usize)>,
     pub ligne: usize,
     pub colonne: usize,
 }
@@ -400,6 +432,10 @@ pub struct DeclClasse {
     pub champs: Vec<Champ>,
     pub methodes: Vec<DeclFonction>,
     pub constantes: Vec<DeclVariable>,
+    /// **Additif (P6)** : position du **nom** — Python : `noeud.position_nom`,
+    /// posé par `parseur.py`. `None` quand le nom n'a pas de jeton propre
+    /// (`variable a, b` : voir `positions`).
+    pub position_nom: Option<(usize, usize)>,
     pub ligne: usize,
     pub colonne: usize,
 }
@@ -411,6 +447,10 @@ pub struct Attraper {
     /// Par défaut : `Erreur`.
     pub type_annot: Option<TypeAnnot>,
     pub corps: Bloc,
+    /// **Additif (P6)** : position du **nom** — Python : `noeud.position_nom`,
+    /// posé par `parseur.py`. `None` quand le nom n'a pas de jeton propre
+    /// (`variable a, b` : voir `positions`).
+    pub position_nom: Option<(usize, usize)>,
     pub ligne: usize,
     pub colonne: usize,
 }
