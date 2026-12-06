@@ -19,6 +19,7 @@ Ce qui n'est **pas** comparé, et pourquoi (décision consignée dans PLAN.md) :
 """
 
 import glob
+import hashlib
 import json
 import os
 import shutil
@@ -178,9 +179,32 @@ def jouer(racine, commande, dossier_relatif):
     return une_passe(commande, dossier)
 
 
+def preparer_archives():
+    """Fabrique les ZIP que le test Rust `tests_zip` décode (trois méthodes)."""
+    import zipfile
+    dossier = "/tmp/archives"
+    shutil.rmtree(dossier, ignore_errors=True)
+    os.makedirs(dossier, exist_ok=True)
+    cas = {
+        "petit": [("module.nck", b"ecriture(1)\n")],
+        "texte-long": [("a.nck", ("// commentaire\n" * 500).encode())],
+        "blocs-vari\u00e9s": [("a.nck", bytes(range(256)) * 20), ("b.txt", b"x" * 100000)],
+        "dossier": [("module.nck", b"ecriture(2)\n"), ("sous/", b""), ("sous/x.txt", b"hi\n")],
+        "octets-aleatoires": [("a.nck", hashlib.sha256(b"graine").digest() * 3000)],
+    }
+    for nom, entrees in cas.items():
+        for methode, etiquette in ((zipfile.ZIP_STORED, "stocke"),
+                                   (zipfile.ZIP_DEFLATED, "deflate")):
+            chemin = os.path.join(dossier, f"{nom}-{etiquette}.zip")
+            with zipfile.ZipFile(chemin, "w", methode) as archive:
+                for entree, contenu in entrees:
+                    archive.writestr(entree, contenu)
+
+
 def parite(verbeux):
     if not os.path.exists(EXECUTABLE):
         construire_binaire()
+    preparer_archives()
     total = 0
     ecart = 0
     for titre, scene, commandes in SCENES:
@@ -211,6 +235,22 @@ def parite(verbeux):
                         if python[indice] != rust[indice]:
                             print(f"  {flux} Python : {python[indice]!r}")
                             print(f"  {flux} Rust   : {rust[indice]!r}")
+    # Le corpus ZIP feed aussi les tests unitaires Rust : on les lance ici,
+    # pour que `cargo test` ne dépende pas d'un `/tmp/archives` périmé.
+    environnement = dict(os.environ)
+    environnement["PATH"] = "/tmp/rusttc/rust/bin:" + environnement.get("PATH", "")
+    environnement["CARGO_HOME"] = "/tmp/cargo-home"
+    resultat = subprocess.run(["cargo", "test", "--lib", "tests_zip"], cwd=MOTEUR,
+                              env=environnement, capture_output=True, text=True)
+    if resultat.returncode != 0:
+        ecart += 1
+        print("ÉCART tests unitaires ZIP")
+        if verbeux:
+            print(resultat.stdout[-3000:])
+    else:
+        total += 1
+        print("OK    tests unitaires ZIP (décompression du corpus)")
+
     print(f"PARITÉ PAQUETS {'OK' if not ecart else 'ÉCHEC'} {total - ecart}/{total}")
     return 1 if ecart else 0
 

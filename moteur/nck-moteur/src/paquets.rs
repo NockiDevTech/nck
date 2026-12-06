@@ -184,6 +184,601 @@ pub fn accepte(v: &str, contrainte: &str) -> Result<bool, ErreurPaquet> {
     Ok(minimum <= courant && courant < maximum)
 }
 
+// ===================================================================== SHA-256
+//
+// `hashlib.sha256` réécrit sans dépendance (FIPS 180-4) : le gestionnaire de
+// paquets vérifie l'empreinte de chaque archive avant de l'extraire. Les
+// constantes sont les 64 mots de la *fractional part* des racines cubiques des
+// 64 premiers nombres premiers, et les 8 états initiaux celles des racines
+// carrées des 8 premiers.
+
+const K: [u32; 64] = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+const H0: [u32; 8] = [
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+];
+
+/// L'empreinte SHA-256 d'un contenu, en **minuscules hexadécimales** — la forme
+/// de `hashlib.sha256(contenu).hexdigest()`.
+pub fn sha256(contenu: &[u8]) -> String {
+    let empreinte = sha256_octets(contenu);
+    empreinte.iter().map(|octet| format!("{octet:02x}")).collect()
+}
+
+/// Les 32 octets de l'empreinte.
+pub fn sha256_octets(contenu: &[u8]) -> [u8; 32] {
+    let mut h = H0;
+    // Complément : un bit à 1, des zéros, puis la longueur en bits sur 64 bits
+    // (grand-boutiste). Le message complété est un multiple de 64 octets.
+    let mut message = contenu.to_vec();
+    message.push(0x80);
+    while message.len() % 64 != 56 {
+        message.push(0);
+    }
+    let bits = (contenu.len() as u64).wrapping_mul(8);
+    message.extend_from_slice(&bits.to_be_bytes());
+
+    for bloc in message.chunks_exact(64) {
+        let mut w = [0u32; 64];
+        for (indice, mot) in bloc.chunks_exact(4).enumerate() {
+            w[indice] = u32::from_be_bytes([mot[0], mot[1], mot[2], mot[3]]);
+        }
+        for indice in 16..64 {
+            let s0 = w[indice - 15].rotate_right(7)
+                ^ w[indice - 15].rotate_right(18)
+                ^ (w[indice - 15] >> 3);
+            let s1 = w[indice - 2].rotate_right(17)
+                ^ w[indice - 2].rotate_right(19)
+                ^ (w[indice - 2] >> 10);
+            w[indice] = w[indice - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[indice - 7])
+                .wrapping_add(s1);
+        }
+        let mut a = h[0];
+        let mut b = h[1];
+        let mut c = h[2];
+        let mut d = h[3];
+        let mut e = h[4];
+        let mut f = h[5];
+        let mut g = h[6];
+        let mut hh = h[7];
+        for indice in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let choisir = (e & f) ^ (!e & g);
+            let t1 = hh
+                .wrapping_add(s1)
+                .wrapping_add(choisir)
+                .wrapping_add(K[indice])
+                .wrapping_add(w[indice]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let majorite = (a & b) ^ (a & c) ^ (b & c);
+            let t2 = s0.wrapping_add(majorite);
+            hh = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(t1);
+            d = c;
+            c = b;
+            b = a;
+            a = t1.wrapping_add(t2);
+        }
+        h[0] = h[0].wrapping_add(a);
+        h[1] = h[1].wrapping_add(b);
+        h[2] = h[2].wrapping_add(c);
+        h[3] = h[3].wrapping_add(d);
+        h[4] = h[4].wrapping_add(e);
+        h[5] = h[5].wrapping_add(f);
+        h[6] = h[6].wrapping_add(g);
+        h[7] = h[7].wrapping_add(hh);
+    }
+
+    let mut sortie = [0u8; 32];
+    for (indice, mot) in h.iter().enumerate() {
+        sortie[indice * 4..indice * 4 + 4].copy_from_slice(&mot.to_be_bytes());
+    }
+    sortie
+}
+
+// ============================================== SHA-256 : confrontation Python
+
+#[cfg(test)]
+mod tests_sha256 {
+    use super::*;
+
+    /// Les vecteurs de la FIPS 180-4 et les classiques de `hashlib`.
+    #[test]
+    fn vecteurs_connus() {
+        let cas: &[(&[u8], &str)] = &[
+            (b"", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+            (b"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+            (
+                b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+                "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+            ),
+            (
+                b"a",
+                "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+            ),
+        ];
+        for (contenu, attendu) in cas {
+            assert_eq!(sha256(contenu), *attendu, "SHA-256 de {:?}", String::from_utf8_lossy(contenu));
+        }
+    }
+
+    /// Les longueurs qui déplacent le complément de bloc : 55, 56, 63, 64, 65,
+    /// et un message long (plusieurs blocs).
+    #[test]
+    fn longueurs_au_bord_des_blocs() {
+        let cas: &[(usize, &str)] = &[
+            (55, "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318"),
+            (56, "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a"),
+            (63, "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34"),
+            (64, "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb"),
+            (65, "635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0"),
+            (1000, "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3"),
+        ];
+        for (longueur, attendu) in cas {
+            let contenu = vec![b'a'; *longueur];
+            assert_eq!(sha256(&contenu), *attendu, "SHA-256 de {} octets 'a'", longueur);
+        }
+    }
+
+    /// Tous les octets, pour couvrir les fins de mot et le non-ASCII.
+    #[test]
+    fn tous_les_octets() {
+        let contenu: Vec<u8> = (0..=255u8).collect();
+        assert_eq!(
+            sha256(&contenu),
+            "40aff2e9d2d8922e47afd4648e6967497158785fbd1da870e7110266bf944880"
+        );
+    }
+}
+
+// ======================================================================= ZIP
+//
+// `zipfile.ZipFile` réécrit sans dépendance. Le gestionnaire de paquets lit
+// l'**annuaire central** (fin de l'annuaire → entrées), puis extrait chaque
+// entrée : stockée (`compress_type` 0) ou **DEFLATE** (`8`, RFC 1951).
+//
+// Le décompresseur couvre les trois types de blocs : stocké, Huffman fixe et
+// Huffman dynamique — c'est ce qu'un `zip` ordinaire produit.
+
+/// Une entrée de l'annuaire central — les champs que `_extraire` consulte.
+#[derive(Clone, Debug)]
+pub struct EntreeZip {
+    /// Le nom **brut** (`orig_filename` : jamais normalisé, l'archive peut
+    /// mentir sur ses antislashs ou ses NUL).
+    pub nom: String,
+    /// `compress_type` : 0 (stocké) ou 8 (DEFLATE).
+    pub methode: u16,
+    /// `external_attr >> 16` : les bits de permission et de type Unix.
+    pub mode: u32,
+    pub taille: u64,
+    pub taille_compressee: u64,
+    pub crc: u32,
+    /// Décalage de l'en-tête local dans l'archive.
+    pub decalage: usize,
+}
+
+impl EntreeZip {
+    /// `ZipInfo.is_dir()` : le nom finit par `/`.
+    pub fn est_dossier(&self) -> bool {
+        self.nom.ends_with('/')
+    }
+}
+
+/// Une archive lue en mémoire : ses entrées et les octets dont elles viennent.
+pub struct Archive {
+    pub entrees: Vec<EntreeZip>,
+    contenu: Vec<u8>,
+}
+
+/// L'erreur de `zipfile` : `BadZipFile`, plus les messages de la RFC 1951 et
+/// ceux du Python pour les méthodes non prises en charge.
+fn zip_invalide(message: impl std::fmt::Display) -> ErreurPaquet {
+    ErreurPaquet::nouveau(format!("archive ZIP invalide : {message}"))
+}
+
+impl Archive {
+    /// `zipfile.ZipFile(io.BytesIO(contenu))` : lit l'annuaire central.
+    pub fn ouvrir(contenu: Vec<u8>) -> Result<Archive, ErreurPaquet> {
+        let entrees = lire_annuaire(&contenu)?;
+        Ok(Archive { entrees, contenu })
+    }
+
+    /// `archive.read(info)` : les octets de l'entrée, décompressés.
+    pub fn lire(&self, entree: &EntreeZip) -> Result<Vec<u8>, ErreurPaquet> {
+        let local = entree.decalage;
+        let Some(signature) = self.contenu.get(local..local + 4) else {
+            return Err(zip_invalide("File is not a zip file"));
+        };
+        if signature != b"PK\x03\x04" {
+            return Err(zip_invalide("File is not a zip file"));
+        }
+        let donner = |position: usize, longueur: usize| -> Result<&[u8], ErreurPaquet> {
+            self.contenu
+                .get(position..position + longueur)
+                .ok_or_else(|| zip_invalide("File is not a zip file"))
+        };
+        let nom_len = u16::from_le_bytes(donner(local + 26, 2)?.try_into().expect("2 octets")) as usize;
+        let extra_len = u16::from_le_bytes(donner(local + 28, 2)?.try_into().expect("2 octets")) as usize;
+        let debut = local + 30 + nom_len + extra_len;
+        let compresse = donner(debut, entree.taille_compressee as usize)?;
+        let octets = match entree.methode {
+            0 => compresse.to_vec(),
+            8 => gonfler(compresse, entree.taille as usize)?,
+            methode => {
+                return Err(zip_invalide(format!(
+                    "That compression method is not supported (méthode {methode})"
+                )))
+            }
+        };
+        if octets.len() as u64 != entree.taille {
+            return Err(zip_invalide("Bad CRC-32 for file"));
+        }
+        if crc32(&octets) != entree.crc {
+            return Err(zip_invalide("Bad CRC-32 for file"));
+        }
+        Ok(octets)
+    }
+}
+
+/// L'annuaire central : fin de l'annuaire, puis ses entrées.
+fn lire_annuaire(contenu: &[u8]) -> Result<Vec<EntreeZip>, ErreurPaquet> {
+    let invalide = || zip_invalide("File is not a zip file");
+    // La fin de l'annuaire fait 22 octets, suivis d'un commentaire éventuel
+    // (jusqu'à 65535) : on cherche la signature en partant de la fin.
+    let minimum = 22;
+    if contenu.len() < minimum {
+        return Err(invalide());
+    }
+    let mut eocd = None;
+    let debut_recherche = contenu.len().saturating_sub(minimum + 0xFFFF);
+    for position in (debut_recherche..=contenu.len() - minimum).rev() {
+        if contenu[position..position + 4] == *b"PK\x05\x06" {
+            let commentaire =
+                u16::from_le_bytes(contenu[position + 20..position + 22].try_into().expect("2")) as usize;
+            if position + minimum + commentaire == contenu.len() {
+                eocd = Some(position);
+                break;
+            }
+        }
+    }
+    let eocd = eocd.ok_or_else(invalide)?;
+    let total = u16::from_le_bytes(contenu[eocd + 10..eocd + 12].try_into().expect("2")) as usize;
+    let debut = u32::from_le_bytes(contenu[eocd + 16..eocd + 20].try_into().expect("4")) as usize;
+    if total == 0xFFFF || debut == 0xFFFF_FFFF {
+        // ZIP64 : le Python le lit, pas ce portage — les paquets d'un index
+        // n'en ont pas besoin.
+        return Err(zip_invalide("ZIP64 non pris en charge"));
+    }
+    let mut entrees = Vec::with_capacity(total);
+    let mut position = debut;
+    for _ in 0..total {
+        let Some(signature) = contenu.get(position..position + 4) else {
+            return Err(invalide());
+        };
+        if signature != b"PK\x01\x02" {
+            return Err(invalide());
+        }
+        let champ = |decalage: usize| -> Result<u32, ErreurPaquet> {
+            let octets = contenu
+                .get(position + decalage..position + decalage + 4)
+                .ok_or_else(invalide)?;
+            Ok(u32::from_le_bytes(octets.try_into().expect("4")))
+        };
+        let mot = |decalage: usize| -> Result<u16, ErreurPaquet> {
+            let octets = contenu
+                .get(position + decalage..position + decalage + 2)
+                .ok_or_else(invalide)?;
+            Ok(u16::from_le_bytes(octets.try_into().expect("2")))
+        };
+        let methode = mot(10)?;
+        let crc = champ(16)?;
+        let compresse = champ(20)? as u64;
+        let taille = champ(24)? as u64;
+        let nom_len = mot(28)? as usize;
+        let extra_len = mot(30)? as usize;
+        let commentaire_len = mot(32)? as usize;
+        let mode_externe = champ(38)?;
+        let decalage = champ(42)? as usize;
+        let nom_brut = contenu
+            .get(position + 46..position + 46 + nom_len)
+            .ok_or_else(invalide)?;
+        let nom = String::from_utf8_lossy(nom_brut).to_string();
+        entrees.push(EntreeZip {
+            nom,
+            methode,
+            mode: mode_externe,
+            taille,
+            taille_compressee: compresse,
+            crc,
+            decalage,
+        });
+        position += 46 + nom_len + extra_len + commentaire_len;
+    }
+    Ok(entrees)
+}
+
+// ------------------------------------------------------------------- DEFLATE
+//
+// RFC 1951. Un lecteur de bits LSB-first et trois types de blocs.
+
+struct Bits<'a> {
+    octets: &'a [u8],
+    position: usize,
+    tampon: u32,
+    disponibles: u32,
+}
+
+impl<'a> Bits<'a> {
+    fn nouveau(octets: &'a [u8]) -> Bits<'a> {
+        Bits { octets, position: 0, tampon: 0, disponibles: 0 }
+    }
+
+    fn bit(&mut self) -> Result<u32, ErreurPaquet> {
+        if self.disponibles == 0 {
+            let octet = *self.octets.get(self.position).ok_or_else(|| {
+                ErreurPaquet::nouveau("archive ZIP invalide : flot DEFLATE tronqué")
+            })?;
+            self.tampon = octet as u32;
+            self.disponibles = 8;
+            self.position += 1;
+        }
+        let bit = self.tampon & 1;
+        self.tampon >>= 1;
+        self.disponibles -= 1;
+        Ok(bit)
+    }
+
+    /// `n` bits, poids faible d'abord (l'ordre de la RFC 1951).
+    fn bits(&mut self, n: u32) -> Result<u32, ErreurPaquet> {
+        let mut valeur = 0;
+        for indice in 0..n {
+            valeur |= self.bit()? << indice;
+        }
+        Ok(valeur)
+    }
+
+    /// Se place sur la frontière d'un octet (blocs stockés).
+    fn aligner(&mut self) {
+        self.tampon = 0;
+        self.disponibles = 0;
+    }
+}
+
+/// Un code de Huffman canonique : le nombre de codes de chaque longueur, les
+/// symboles triés par longueur, et le **premier code** de chaque longueur —
+/// l'algorithme de `puff` (zlib), en O(symboles).
+struct Huffman {
+    /// `compte[l]` : combien de codes de longueur `l` (0 pour `l == 0`).
+    compte: [u16; 16],
+    /// Les symboles, triés par longueur croissante puis par valeur.
+    symboles: Vec<u16>,
+}
+
+impl Huffman {
+    /// Construit la table depuis les longueurs (une par symbole).
+    fn nouveau(longueurs: &[u8]) -> Result<Huffman, ErreurPaquet> {
+        let mut compte = [0u16; 16];
+        for &longueur in longueurs {
+            compte[longueur as usize] += 1;
+        }
+        compte[0] = 0;
+        // Les symboles dans l'ordre canonique : par longueur, puis par valeur.
+        let mut symboles = Vec::with_capacity(longueurs.len());
+        for longueur in 1..16u8 {
+            symboles.extend(
+                longueurs
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, &l)| l == longueur)
+                    .map(|(symbole, _)| symbole as u16),
+            );
+        }
+        Ok(Huffman { compte, symboles })
+    }
+
+    /// La longueur d'un code **complet**, puis son décodage canonique.
+    fn decoder(&self, bits: &mut Bits<'_>) -> Result<u16, ErreurPaquet> {
+        let mut code = 0i32;
+        let mut premier = 0i32;
+        let mut indice = 0i32;
+        for longueur in 1..16 {
+            code |= bits.bit()? as i32;
+            let compte = self.compte[longueur] as i32;
+            if code - premier < compte {
+                let position = (indice + (code - premier)) as usize;
+                return self
+                    .symboles
+                    .get(position)
+                    .copied()
+                    .ok_or_else(|| zip_invalide("flot DEFLATE invalide"));
+            }
+            indice += compte;
+            premier = (premier + compte) << 1;
+            code <<= 1;
+        }
+        Err(zip_invalide("flot DEFLATE invalide"))
+    }
+}
+
+const LONGUEURS_BASE: [u16; 29] = [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131,
+    163, 195, 227, 258,
+];
+const LONGUEURS_EXTRA: [u8; 29] = [
+    0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
+];
+const DISTANCES_BASE: [u16; 30] = [
+    1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537,
+    2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
+];
+const DISTANCES_EXTRA: [u8; 30] = [
+    0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13,
+    13,
+];
+/// L'ordre de transmission des longueurs de codes, RFC 1951 §3.2.7.
+const ORDRE_CODES: [usize; 19] = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+
+/// Le décompresseur : `(sortie, taille attendue)`.
+pub fn gonfler(contenu: &[u8], taille_attendue: usize) -> Result<Vec<u8>, ErreurPaquet> {
+    let mut bits = Bits::nouveau(contenu);
+    let mut sortie = Vec::with_capacity(taille_attendue);
+    loop {
+        let finale = bits.bit()?;
+        let type_bloc = bits.bits(2)?;
+        match type_bloc {
+            0 => bloc_stocke(&mut bits, &mut sortie)?,
+            1 => bloc_fixe(&mut bits, &mut sortie)?,
+            2 => bloc_dynamique(&mut bits, &mut sortie)?,
+            _ => return Err(zip_invalide("flot DEFLATE invalide (type de bloc 3)")),
+        }
+        if finale == 1 {
+            break;
+        }
+    }
+    Ok(sortie)
+}
+
+fn bloc_stocke(bits: &mut Bits<'_>, sortie: &mut Vec<u8>) -> Result<(), ErreurPaquet> {
+    bits.aligner();
+    let longueur = bits.bits(16)? as usize;
+    let complement = bits.bits(16)? as usize;
+    if longueur != (!complement & 0xFFFF) {
+        return Err(zip_invalide("flot DEFLATE invalide (bloc stocké)"));
+    }
+    for _ in 0..longueur {
+        // Les octets d'un bloc stocké sont alignés : les 8 bits suivants sont
+        // l'octet, poids faible d'abord.
+        let octet = bits.bits(8)? as u8;
+        sortie.push(octet);
+    }
+    Ok(())
+}
+
+fn bloc_fixe(bits: &mut Bits<'_>, sortie: &mut Vec<u8>) -> Result<(), ErreurPaquet> {
+    let mut longueurs = [0u8; 288];
+    for (symbole, longueur) in longueurs.iter_mut().enumerate() {
+        *longueur = match symbole {
+            0..=143 => 8,
+            144..=255 => 9,
+            256..=279 => 7,
+            _ => 8,
+        };
+    }
+    let litteraux = Huffman::nouveau(&longueurs)?;
+    let distances = Huffman::nouveau(&[5u8; 30])?;
+    decoder_codes(bits, sortie, &litteraux, &distances)
+}
+
+fn bloc_dynamique(bits: &mut Bits<'_>, sortie: &mut Vec<u8>) -> Result<(), ErreurPaquet> {
+    let litteraux_count = bits.bits(5)? as usize + 257;
+    let distances_count = bits.bits(5)? as usize + 1;
+    let codes_count = bits.bits(4)? as usize + 4;
+    let mut longueurs_codes = [0u8; 19];
+    for &indice in ORDRE_CODES.iter().take(codes_count) {
+        longueurs_codes[indice] = bits.bits(3)? as u8;
+    }
+    let codes = Huffman::nouveau(&longueurs_codes)?;
+
+    let total = litteraux_count + distances_count;
+    let mut longueurs = Vec::with_capacity(total);
+    while longueurs.len() < total {
+        let symbole = codes.decoder(bits)?;
+        match symbole {
+            0..=15 => longueurs.push(symbole as u8),
+            16 => {
+                // Répéter le code précédent 3 à 6 fois.
+                let Some(&precedent) = longueurs.last() else {
+                    return Err(zip_invalide("flot DEFLATE invalide (répétition sans précédent)"));
+                };
+                let repetition = 3 + bits.bits(2)? as usize;
+                longueurs.extend(std::iter::repeat(precedent).take(repetition));
+            }
+            17 => {
+                let repetition = 3 + bits.bits(3)? as usize;
+                longueurs.extend(std::iter::repeat(0).take(repetition));
+            }
+            18 => {
+                let repetition = 11 + bits.bits(7)? as usize;
+                longueurs.extend(std::iter::repeat(0).take(repetition));
+            }
+            _ => return Err(zip_invalide("flot DEFLATE invalide (longueur de code)")),
+        }
+    }
+    if longueurs.len() != total {
+        return Err(zip_invalide("flot DEFLATE invalide (longueurs)"));
+    }
+    let litteraux = Huffman::nouveau(&longueurs[..litteraux_count])?;
+    let distances = Huffman::nouveau(&longueurs[litteraux_count..])?;
+    decoder_codes(bits, sortie, &litteraux, &distances)
+}
+
+fn decoder_codes(
+    bits: &mut Bits<'_>,
+    sortie: &mut Vec<u8>,
+    litteraux: &Huffman,
+    distances: &Huffman,
+) -> Result<(), ErreurPaquet> {
+    loop {
+        let symbole = litteraux.decoder(bits)?;
+        match symbole {
+            0..=255 => sortie.push(symbole as u8),
+            256 => return Ok(()),
+            257..=285 => {
+                let indice = (symbole - 257) as usize;
+                let longueur = LONGUEURS_BASE[indice] as usize
+                    + bits.bits(LONGUEURS_EXTRA[indice] as u32)? as usize;
+                let code_distance = distances.decoder(bits)? as usize;
+                if code_distance >= 30 {
+                    return Err(zip_invalide("flot DEFLATE invalide (distance)"));
+                }
+                let distance = DISTANCES_BASE[code_distance] as usize
+                    + bits.bits(DISTANCES_EXTRA[code_distance] as u32)? as usize;
+                if distance > sortie.len() {
+                    return Err(zip_invalide("flot DEFLATE invalide (distance trop grande)"));
+                }
+                // La copie peut se chevaucher : c'est ce qui permet les runs.
+                let debut = sortie.len() - distance;
+                for indice in 0..longueur {
+                    let octet = sortie[debut + indice];
+                    sortie.push(octet);
+                }
+            }
+            _ => return Err(zip_invalide("flot DEFLATE invalide (symbole)")),
+        }
+    }
+}
+
+// --------------------------------------------------------------------- CRC-32
+
+/// `zlib.crc32` / `binascii.crc32` : la somme de contrôle des entrées ZIP.
+pub fn crc32(contenu: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &octet in contenu {
+        crc ^= octet as u32;
+        for _ in 0..8 {
+            let bit = crc & 1;
+            crc >>= 1;
+            if bit == 1 {
+                crc ^= 0xEDB8_8320;
+            }
+        }
+    }
+    !crc
+}
+
 // =============================================================== manifestes
 
 /// [`lire_json`] : le fichier doit contenir un **objet** JSON.
@@ -1427,5 +2022,95 @@ mod tests_manifeste {
                 (resultat, attendu) => panic!("manifeste {brut} : attendu {attendu:?}, obtenu {resultat:?}"),
             }
         }
+    }
+}
+
+// ================================================== ZIP : confrontation Python
+
+#[cfg(test)]
+mod tests_zip {
+    use super::*;
+
+    /// Les archives sont fabriquées par `zipfile` de Python : trois méthodes de
+    /// compression et des tailles qui déplacent les blocs DEFLATE.
+    fn archives() -> Vec<(String, Vec<u8>)> {
+        let dossier = std::path::Path::new("/tmp/archives");
+        let mut sorties = Vec::new();
+        let Ok(entrees) = std::fs::read_dir(dossier) else {
+            return sorties;
+        };
+        for entree in entrees.flatten() {
+            let chemin = entree.path();
+            if chemin.extension().and_then(|e| e.to_str()) == Some("zip") {
+                if let Ok(contenu) = std::fs::read(&chemin) {
+                    sorties.push((chemin.display().to_string(), contenu));
+                }
+            }
+        }
+        sorties
+    }
+
+    #[test]
+    fn lit_les_archives_de_python() {
+        let archives = archives();
+        assert!(!archives.is_empty(), "les archives de /tmp/archives manquent (générées par le banc)");
+        for (nom, contenu) in archives {
+            let archive = Archive::ouvrir(contenu.clone()).unwrap_or_else(|e| panic!("{nom} : {e}"));
+            for entree in &archive.entrees {
+                // Chaque entrée se relit sans erreur : CRC et longueur vérifiés.
+                let octets = archive
+                    .lire(entree)
+                    .unwrap_or_else(|e| panic!("{nom} / {} : {e}", entree.nom));
+                assert_eq!(octets.len() as u64, entree.taille, "{nom} / {}", entree.nom);
+            }
+        }
+    }
+
+    #[test]
+    fn contenu_identique_au_source() {
+        // `petit-deflate.zip` contient `ecriture(1)\n` dans `module.nck`.
+        let contenu = std::fs::read("/tmp/archives/petit-deflate.zip").expect("archive de test");
+        let archive = Archive::ouvrir(contenu).expect("archive valide");
+        assert_eq!(archive.entrees.len(), 1);
+        let entree = &archive.entrees[0];
+        assert_eq!(entree.nom, "module.nck");
+        assert!(!entree.est_dossier());
+        assert_eq!(archive.lire(entree).expect("lecture"), b"ecriture(1)\n");
+    }
+
+    #[test]
+    fn dossier_reconnu() {
+        let contenu = std::fs::read("/tmp/archives/dossier-deflate.zip").expect("archive de test");
+        let archive = Archive::ouvrir(contenu).expect("archive valide");
+        let noms: Vec<&str> = archive.entrees.iter().map(|e| e.nom.as_str()).collect();
+        assert_eq!(noms, vec!["module.nck", "sous/", "sous/x.txt"]);
+        assert!(archive.entrees[1].est_dossier());
+    }
+
+    /// Les messages d'erreur de `zipfile`.
+    #[test]
+    fn erreurs_du_python() {
+        let cas: &[(&[u8], &str)] = &[
+            (b"", "archive ZIP invalide : File is not a zip file"),
+            (b"PK\x03\x04", "archive ZIP invalide : File is not a zip file"),
+            (b"nimporte quoi", "archive ZIP invalide : File is not a zip file"),
+        ];
+        for (brut, attendu) in cas {
+            let erreur = match Archive::ouvrir(brut.to_vec()) {
+                Ok(_) => panic!("{:?} aurait dû être refusée", String::from_utf8_lossy(brut)),
+                Err(erreur) => erreur,
+            };
+            assert_eq!(erreur.message, *attendu, "{:?}", String::from_utf8_lossy(brut));
+        }
+    }
+
+    /// CRC-32 : la table de `zlib.crc32`.
+    #[test]
+    fn crc32_identique_a_zlib() {
+        assert_eq!(crc32(b""), 0);
+        assert_eq!(crc32(b"ecriture(1)\n"), 0x65a0_0586);
+        assert_eq!(crc32(b"hi\n"), 0xed6f_7a7a);
+        assert_eq!(crc32(b"123456789"), 0xcbf4_3926);
+        assert_eq!(crc32(&(0..=255u8).collect::<Vec<_>>()), 0x29058c73);
     }
 }
