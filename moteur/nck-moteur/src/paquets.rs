@@ -2283,6 +2283,51 @@ pub fn ecrire_json(valeur: &Json) -> String {
     sortie
 }
 
+/// Même JSON **sur une seule ligne** — `json.dumps(valeur)` sans `indent`
+/// (c'est ce que fait `nck/serveur.py`, qui doit tenir une réponse par ligne).
+pub fn ecrire_json_compact(valeur: &Json) -> String {
+    let mut sortie = String::new();
+    ecrire_compact(&mut sortie, valeur);
+    sortie
+}
+
+fn ecrire_compact(sortie: &mut String, valeur: &Json) {
+    match valeur {
+        Json::Nul => sortie.push_str("null"),
+        Json::Booleen(true) => sortie.push_str("true"),
+        Json::Booleen(false) => sortie.push_str("false"),
+        Json::Entier(n) => sortie.push_str(&n.to_string()),
+        Json::Reel(n) => sortie.push_str(&reel_py(*n)),
+        Json::Texte(t) => ecrire_chaine(sortie, t),
+        Json::Liste(elements) => {
+            sortie.push('[');
+            for (i, element) in elements.iter().enumerate() {
+                if i > 0 {
+                    sortie.push_str(", ");
+                }
+                ecrire_compact(sortie, element);
+            }
+            sortie.push(']');
+        }
+        Json::Objet(entrees) => {
+            if entrees.is_empty() {
+                sortie.push_str("{}");
+                return;
+            }
+            sortie.push_str("{");
+            for (i, (cle, element)) in entrees.iter().enumerate() {
+                if i > 0 {
+                    sortie.push_str(", ");
+                }
+                ecrire_chaine(sortie, cle);
+                sortie.push_str(": ");
+                ecrire_compact(sortie, element);
+            }
+            sortie.push('}');
+        }
+    }
+}
+
 fn ecrire(sortie: &mut String, valeur: &Json, niveau: usize) {
     match valeur {
         Json::Nul => sortie.push_str("null"),

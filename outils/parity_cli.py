@@ -55,9 +55,9 @@ COLONNES = "80"
 
 #: Commandes dont l'action appartient à un paquet non porté. Leur **analyse**
 #: d'arguments est comparée ; leur exécution est écartée, avec son motif.
-NON_PORTÉES = {
-    "serveur": "paquet P6 (nck/serveur.py)",
-}
+# Plus aucune : `serveur` est porté (P6). La table reste — les paquets à venir
+# (GUI, P7) y ajouteront leurs commandes.
+NON_PORTÉES: dict[str, str] = {}
 
 # --------------------------------------------------------------- lignes stables
 #

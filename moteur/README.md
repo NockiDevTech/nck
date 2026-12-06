@@ -20,10 +20,11 @@ appelait ça « moteur C reporté », repris ici en Rust avec sécurité mémoir
 | P3 | `natifs.rs` (80 natives, BigInt, `OrdMap`), `interpreteur.rs`, `bin/nck-exec.rs` | `parity_execution.py` → 24/24, `--natifs` → 222/222 |
 | P4 | `cli.rs`, `bin/nck.rs` (exécution, `verifier`, REPL, `info`) | `parity_cli.py` → 82/82 |
 | P5 | `modules.rs` (`Chargeur`), `paquets.rs` (JSON, SHA-256, ZIP/DEFLATE, résolution de versions) | `parity_paquets.py` → 36/36, `parity_cli.py` → 82/82 |
+| P6 | `analyse.rs`, `serveur.rs` (protocole JSON ligne à ligne), `documentation.rs` | `parity_serveur.py` → 16/16, `parity_analyse.py` (31 requêtes, 58 enregistrements), `parity_doc.py` |
 
-`cargo test` : **165 tests**, zéro avertissement. Restent P6 (`analyse.py`,
-`serveur.py`) et P7 (`gui.py`, `documentation.py`) : `nck serveur` existe côté
-Rust mais rend « pas encore porté », et `gui` (module intégré) attend P7.
+`cargo test` : **171 tests**, zéro avertissement. Reste P7 (`gui.py`,
+`documentation.py`) : `gui` (module intégré) attend P7. `nck serveur` **marche**
+(protocole identique au Python, une réponse JSON par ligne).
 
 `nck init`, `nck installer`, `nck desinstaller` et `nck paquets` **marchent**.
 Sans dépendance externe, le moteur natif n'embarque pas de TLS : les index et

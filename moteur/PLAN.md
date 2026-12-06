@@ -388,8 +388,8 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
   - **aide** : `argparse` se replie à la largeur du terminal. Le natif imprime un
     texte figé à 80 colonnes (la valeur par défaut quand la sortie n'est pas un
     terminal) — le script épingle `COLUMNS=80` des deux côtés ;
-  - **commandes non portées** : `init`, `installer`, `desinstaller`, `paquets`
-    (P5) et `serveur` (P6) ont leur analyse d'arguments comparée, leur action
+  - **commandes portées** (P5/P6) : `init`, `installer`, `desinstaller`,
+    `paquets` et `serveur` ont leur analyse d'arguments comparée, leur action
     rend un message dédié ; le script les écarte avec leur motif.
 
   Quatre entrées publiques **additives** ont dû joins `src/interpreteur.rs`
@@ -485,6 +485,14 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
   tests_analyse`. Les trois tests comparent les réponses JSON **et** chaque
   enregistrement champ par champ : c'est la vérification de *toutes* les
   positions, pas seulement des requêtes du corpus.
+- **`serveur.rs` (protocole)** : `outils/parity_serveur.py` envoie **le même
+  flux** (16 requêtes : cycle complet, cache, texte modifié, frappe en cours,
+  fichier jamais vu, `fermer`, méthode inconnue, requête sans méthode, JSON
+  invalide, ligne vide) aux deux serveurs et compare les réponses champ par
+  champ. Seul `trace` est exclu : pile CPython côté Python, pile symbolique
+  côté Rust (même rôle, textes différents). Une réponse tient **sur une
+  ligne** — d'où `paquets::ecrire_json_compact`, équivalent de
+  `json.dumps(valeur)` sans `indent`.
 
 ### P7 — GUI + documentation (`nck/gui.py` ~20 Ko + `nck/documentation.py` ~15,3 Ko)
 

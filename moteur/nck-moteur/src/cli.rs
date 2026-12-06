@@ -21,9 +21,8 @@
 //!   pas un terminal. Le script épingle `COLUMNS=80` des deux côtés.
 //!
 //! Les commandes `init`, `installer`, `desinstaller` et `paquets` vivent dans
-//! `paquets.py` (**P5**) et `serveur` dans `serveur.py` (**P6**) : leur analyse
-//! d'arguments est déjà fidèle (mêmes messages d'`argparse`), leur action rend
-//! un message dédié — voir [`NON_PORTE`].
+//! `paquets.py` (**P5**) et `serveur` dans `serveur.py` (**P6**) : analyse
+//! d'arguments et action sont portées, plus aucune commande n'est en attente.
 
 use std::io::{Read, Write};
 use std::path::PathBuf;
@@ -51,10 +50,6 @@ const COMMANDES: &[&str] = &[
     "--help",
     "--version",
 ];
-
-/// Message rendu par les commandes dont le module d'origine n'est pas encore
-/// porté (`paquets.py` → P5, `serveur.py` → P6).
-pub const NON_PORTE: &str = "n'est pas encore porté en Rust";
 
 // ============================================================= sortie, erreurs
 
@@ -639,9 +634,7 @@ pub fn principal(args: &[String]) -> i32 {
         Demande::Verifier { fichier } => commande_verifier(&fichier),
         Demande::Info => commande_info(),
         Demande::Repl => repl(),
-        // `serveur.py` (P6) : l'analyse d'arguments est déjà fidèle, l'action
-        // attend son paquet.
-        Demande::Serveur => non_portee("serveur"),
+        Demande::Serveur => crate::serveur::main(),
         Demande::Init { nom } => commande_init(nom.as_deref()),
         Demande::Paquets => commande_paquets(),
         Demande::Installer { paquet, index } => {
@@ -713,12 +706,6 @@ fn commande_paquets() -> i32 {
 }
 
 /// Message des commandes dont le module d'origine reste à porter.
-fn non_portee(commande: &str) -> i32 {
-    ecrire_erreur(&format!(
-        "Erreur : la commande « {commande} » {NON_PORTE} (voir moteur/PLAN.md)"
-    ));
-    1
-}
 
 /// `cli.main`, branche `info` : version et emplacement.
 ///
