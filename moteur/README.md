@@ -10,7 +10,7 @@ appelait ça « moteur C reporté », repris ici en Rust avec sécurité mémoir
 > gelés, critères d'acceptation, ordre de merge. Le présent README ne donne que
 > l'essentiel.
 
-## État — paquets P0 à P4 portés
+## État — paquets P0 à P5 portés
 
 | Paquet | Contenu | Bancs de parité |
 |--------|---------|-----------------|
@@ -18,13 +18,18 @@ appelait ça « moteur C reporté », repris ici en Rust avec sécurité mémoir
 | P1 | `parseur.rs` (+ binaire `nck-arbre`) | `parity_parseur.py` → 237/237 |
 | P2 | `types_nck.rs`, `verificateur.rs` (+ `nck-verif`) | `parity_verificateur.py` → 1498 cas |
 | P3 | `natifs.rs` (80 natives, BigInt, `OrdMap`), `interpreteur.rs`, `bin/nck-exec.rs` | `parity_execution.py` → 24/24, `--natifs` → 222/222 |
-| P4 | `cli.rs`, `bin/nck.rs` (exécution, `verifier`, REPL, `info`) | `parity_cli.py` → 77/77 |
+| P4 | `cli.rs`, `bin/nck.rs` (exécution, `verifier`, REPL, `info`) | `parity_cli.py` → 82/82 |
+| P5 | `modules.rs` (`Chargeur`), `paquets.rs` (JSON, SHA-256, ZIP/DEFLATE, résolution de versions) | `parity_paquets.py` → 36/36, `parity_cli.py` → 82/82 |
 
-`cargo test` : **143 tests**, zéro avertissement. Restent P5 (`modules.py`,
-`paquets.py`), P6 (`analyse.py`, `serveur.py`) et P7 (`gui.py`,
-`documentation.py`) : les commandes `nck init`, `nck installer`,
-`nck desinstaller`, `nck paquets` et `nck serveur` existent côté Rust mais
-rendent « pas encore porté ».
+`cargo test` : **165 tests**, zéro avertissement. Restent P6 (`analyse.py`,
+`serveur.py`) et P7 (`gui.py`, `documentation.py`) : `nck serveur` existe côté
+Rust mais rend « pas encore porté », et `gui` (module intégré) attend P7.
+
+`nck init`, `nck installer`, `nck desinstaller` et `nck paquets` **marchent**.
+Sans dépendance externe, le moteur natif n'embarque pas de TLS : les index et
+les archives passent par un chemin local ou `file:` ; une adresse `https://`
+rend un message explicite. `./exemples/paquets/demo.sh` montre le cycle complet
+(le même script accepte `--python` pour comparer).
 
 ### Essayer le moteur
 

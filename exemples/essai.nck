@@ -66,3 +66,9 @@ attraper erreur:
 fin
 
 ecrire("fin de l'essai")
+// --- paquets : `nck init` puis `nck installer`, et l'on importe le nom du paquet.
+// Creer un projet :  nck init --nom mon-projet
+// Installer :        nck installer maths-plus --index index.json
+// Puis, dans un programme du meme dossier :
+//   importer "maths-plus" comme maths
+//   ecrire(maths.carre(7))
