@@ -855,6 +855,290 @@ fn extension_livrable(nom: &str) -> bool {
         || nom.rsplit('/').next().is_some_and(|base| LICENCES.contains(&base))
 }
 
+// =============================================================== adresses
+//
+// Le moteur natif n'embarque **pas de TLS** (décision du 2026-12-03, PLAN.md) :
+// les index et archives `file:` (chemins locaux) fonctionnent, les adresses
+// `https://` rendent un message clair. `urllib.parse` est reproduit juste
+// assez pour `_adresse` et `_telecharger`.
+
+/// Une adresse analysée : `scheme://…` explicite, ou un chemin local absolu.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Adresse {
+    /// `file:///chemin` ou un chemin local devenu `file:`.
+    Fichier(String),
+    /// Une adresse `https://…` — reconnue, mais pas téléchargeable.
+    Https(String),
+    /// Tout autre schéma (`http:`, `ftp:`…) : refusé comme par `_telecharger`.
+    Autre { schema: String, texte: String },
+}
+
+/// Le schéma de `urlparse` : avant `:`, alphabétique, sans espace.
+fn schema_de(texte: &str) -> Option<String> {
+    let deux_points = texte.find(':')?;
+    let avant = &texte[..deux_points];
+    if avant.is_empty() {
+        return None;
+    }
+    let valide = avant.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && avant
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'));
+    if valide {
+        Some(avant.to_ascii_lowercase())
+    } else {
+        None
+    }
+}
+
+impl Adresse {
+    /// `_adresse(valeur, base)` : un chemin absolu devient `file:`, un schéma
+    /// explicite est conservé, un relatif est joint à la base.
+    pub fn analyser(valeur: &str, base: Option<&Adresse>) -> Adresse {
+        let chemin = Path::new(valeur);
+        let base_locale = base.map(|b| !matches!(b, Adresse::Https(_))).unwrap_or(true);
+        if base_locale && chemin.is_absolute() {
+            return Adresse::Fichier(absolutiser(valeur));
+        }
+        if let Some(schema) = schema_de(valeur) {
+            return match schema.as_str() {
+                "file" => Adresse::Fichier(chemin_de_file(valeur)),
+                "https" => Adresse::Https(valeur.to_string()),
+                _ => Adresse::Autre {
+                    schema,
+                    texte: valeur.to_string(),
+                },
+            };
+        }
+        match base {
+            Some(Adresse::Fichier(fichier)) => {
+                let dossier = Path::new(fichier)
+                    .parent()
+                    .map(|p| p.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                Adresse::Fichier(absolutiser(&format!("{dossier}/{valeur}")))
+            }
+            // Une base distante ou absente : `urljoin` garde l'adresse telle
+            // quelle quand elle n'a pas de schéma et que la base n'est pas un
+            // dictionnaire de travail.
+            Some(Adresse::Https(url)) => {
+                Adresse::Https(urljoin(url, valeur))
+            }
+            Some(Adresse::Autre { texte, .. }) => Adresse::Autre {
+                schema: schema_de(texte).unwrap_or_default(),
+                texte: texte.clone(),
+            },
+            None => Adresse::Fichier(absolutiser(valeur)),
+        }
+    }
+
+    /// La forme lisible (celle des messages d'erreur).
+    pub fn texte(&self) -> String {
+        match self {
+            Adresse::Fichier(chemin) => format!("file://{chemin}"),
+            Adresse::Https(url) => url.clone(),
+            Adresse::Autre { texte, .. } => texte.clone(),
+        }
+    }
+
+    pub fn est_locale(&self) -> bool {
+        matches!(self, Adresse::Fichier(_))
+    }
+}
+
+/// `urlparse('file:///tmp/x').path` → `/tmp/x` (décodage des `%XX`).
+fn chemin_de_file(url: &str) -> String {
+    let apres = match url.strip_prefix("file://") {
+        Some(reste) => reste,
+        None => return url[7.min(url.len())..].to_string(),
+    };
+    // `file:///tmp/x` → le début est vide ; `file://hote/tmp` → un hôte, qu'on
+    // ignore (les index locaux n'en ont pas).
+    let chemin = if let Some(reste) = apres.strip_prefix('/') {
+        format!("/{reste}")
+    } else {
+        match apres.find('/') {
+            Some(position) => apres[position..].to_string(),
+            None => "/".to_string(),
+        }
+    };
+    decoder_pourcent(&chemin)
+}
+
+fn decoder_pourcent(texte: &str) -> String {
+    let octets = texte.as_bytes();
+    let mut sortie = Vec::with_capacity(octets.len());
+    let mut indice = 0;
+    while indice < octets.len() {
+        if octets[indice] == b'%' && indice + 2 < octets.len() {
+            let hex = std::str::from_utf8(&octets[indice + 1..indice + 3]).unwrap_or("");
+            if let Ok(valeur) = u8::from_str_radix(hex, 16) {
+                sortie.push(valeur);
+                indice += 3;
+                continue;
+            }
+        }
+        sortie.push(octets[indice]);
+        indice += 1;
+    }
+    String::from_utf8_lossy(&sortie).to_string()
+}
+
+/// `urljoin` : joint un relatif à une adresse de base (résolution des `..`).
+fn urljoin(base: &str, relatif: &str) -> String {
+    if schema_de(relatif).is_some() || relatif.starts_with("//") {
+        return relatif.to_string();
+    }
+    if relatif.starts_with('/') {
+        // absolu sur le chemin de la base
+        let racine = base.find("://").map(|p| {
+            let apres = p + 3;
+            let barre = base[apres..].find('/').map(|b| apres + b).unwrap_or(base.len());
+            &base[..barre]
+        });
+        return format!("{}{}", racine.unwrap_or(""), normaliser_chemin(relatif));
+    }
+    let prefixe = match base.rfind('/') {
+        Some(position) => &base[..position + 1],
+        None => base,
+    };
+    format!("{prefixe}{}", normaliser_chemin(relatif))
+}
+
+/// Réduit `.` et `..` dans un chemin d'URL (jamais au-delà de la racine).
+fn normaliser_chemin(chemin: &str) -> String {
+    let mut morceaux: Vec<&str> = Vec::new();
+    for morceau in chemin.split('/') {
+        match morceau {
+            "." | "" => {}
+            ".." => {
+                morceaux.pop();
+            }
+            autre => morceaux.push(autre),
+        }
+    }
+    let mut sortie = String::new();
+    for (indice, morceau) in morceaux.iter().enumerate() {
+        if indice > 0 {
+            sortie.push('/');
+        }
+        sortie.push_str(morceau);
+    }
+    let finale = chemin.ends_with('/') && !sortie.is_empty();
+    if chemin.starts_with('/') {
+        sortie.insert(0, '/');
+    }
+    if finale {
+        sortie.push('/');
+    }
+    sortie
+}
+
+// ------------------------------------------------------------ téléchargement
+
+/// `_telecharger` : la limite est vérifiée **après** lecture (`limite + 1`),
+/// exactement comme Python.
+pub fn telecharger(adresse: &Adresse, limite: usize) -> Result<Vec<u8>, ErreurPaquet> {
+    match adresse {
+        Adresse::Fichier(chemin) => {
+            // Python enveloppe l'`OSError` d'`urlopen` : `<urlopen error …>`.
+            let contenu = std::fs::read(chemin).map_err(|erreur| {
+                ErreurPaquet::nouveau(format!(
+                    "téléchargement impossible : {} : <urlopen error {}>",
+                    adresse.texte(),
+                    message_os(&erreur, Path::new(chemin))
+                ))
+            })?;
+            if contenu.len() > limite {
+                return Err(ErreurPaquet::nouveau(format!(
+                    "téléchargement trop volumineux : {}",
+                    adresse.texte()
+                )));
+            }
+            Ok(contenu)
+        }
+        Adresse::Https(url) => Err(ErreurPaquet::nouveau(format!(
+            "téléchargement impossible : {url} : le moteur natif n'embarque pas de TLS ; \
+             servez l'index en local (--index /chemin/index.json ou NCK_INDEX)"
+        ))),
+        Adresse::Autre { schema, texte } => Err(ErreurPaquet::nouveau(format!(
+            "les téléchargements exigent HTTPS (ou un fichier pour un index local) — schéma « {schema} » : {texte}"
+        ))),
+    }
+}
+
+// ================================================================== registre
+
+/// `Registre` : l'index des paquets (nom → versions → source).
+pub struct Registre {
+    pub adresse: Adresse,
+    pub index: Option<Json>,
+}
+
+impl Registre {
+    /// `Registre(adresse)` : `NCK_INDEX` si rien n'est donné, sinon `INDEX`.
+    pub fn nouveau(adresse: Option<&str>) -> Registre {
+        let brute = adresse
+            .map(str::to_string)
+            .or_else(|| std::env::var("NCK_INDEX").ok())
+            .unwrap_or_else(|| INDEX.to_string());
+        Registre {
+            adresse: Adresse::analyser(&brute, None),
+            index: None,
+        }
+    }
+
+    /// `Registre.versions(nom)` : `version → source` avec l'`url` résolue.
+    pub fn versions(&mut self, nom: &str) -> Result<Vec<(String, Json)>, ErreurPaquet> {
+        if self.index.is_none() {
+            let contenu = telecharger(&self.adresse, MAX_INDEX)?;
+            let texte = String::from_utf8(contenu).map_err(|erreur| {
+                ErreurPaquet::nouveau(format!("index JSON invalide : {}", erreur.utf8_error()))
+            })?;
+            let valeur = analyser(&texte)
+                .map_err(|erreur| ErreurPaquet::nouveau(format!("index JSON invalide : {}", erreur.message)))?;
+            if !valeur.est_objet() {
+                return Err(ErreurPaquet::nouveau("l'index doit contenir un objet JSON"));
+            }
+            self.index = Some(valeur);
+        }
+        let index = self.index.as_ref().expect("index chargé");
+        let paquet = match index.obtenir(nom) {
+            None => Json::Objet(Vec::new()),
+            Some(valeur) => valeur.clone(),
+        };
+        let Some(paires) = paquet.objet() else {
+            return Err(ErreurPaquet::nouveau(format!("entrée d'index invalide : {nom}")));
+        };
+        let versions_json = paquet.obtenir("versions").cloned().unwrap_or(Json::Objet(Vec::new()));
+        let Some(versions) = versions_json.objet() else {
+            return Err(ErreurPaquet::nouveau(format!("entrée d'index invalide : {nom}")));
+        };
+        let _ = paires;
+        let mut resultat = Vec::new();
+        for (version, source) in versions {
+            version_valid(version)?;
+            let Some(source_obj) = source.objet() else {
+                return Err(ErreurPaquet::nouveau(format!("source invalide : {nom}@{version}")));
+            };
+            let _ = source_obj;
+            let Some(url) = source.texte("url") else {
+                return Err(ErreurPaquet::nouveau(format!("source invalide : {nom}@{version}")));
+            };
+            let adresse = Adresse::analyser(url, Some(&self.adresse));
+            if !adresse.est_locale() {
+                return Err(ErreurPaquet::nouveau(
+                    "l'index distant doit référencer des archives HTTPS",
+                ));
+            }
+            let mut copie = source.clone();
+            copie.mettre("url", Json::Texte(adresse.texte()));
+            resultat.push((version.clone(), copie));
+        }
+        Ok(resultat)
+    }
+}
+
 // =============================================================== manifestes
 
 /// [`lire_json`] : le fichier doit contenir un **objet** JSON.
@@ -1154,6 +1438,496 @@ pub fn lister() -> Result<Vec<String>, ErreurPaquet> {
         }
     }
     Ok(lignes)
+}
+
+// ================================================== résolution des dépendances
+
+/// Un paquet retenu : sa version, sa source et ses dépendances.
+#[derive(Clone)]
+struct Choix {
+    version: String,
+    url: String,
+    sha256: String,
+    dependances: Vec<(String, String)>,
+    /// Le dossier extrait (temporaire) — clé `_dossier` du Python.
+    dossier: PathBuf,
+}
+
+/// `_source_valide` : `url` et `sha256` (64 hexadécimales minuscules).
+fn source_valide(source: &Json) -> Result<(String, String), ErreurPaquet> {
+    let invalide = || {
+        ErreurPaquet::nouveau(
+            "source de paquet invalide : url et sha256 (64 caractères minuscules) requis",
+        )
+    };
+    let url = source.texte("url").ok_or_else(invalide)?;
+    let sha = source.texte("sha256").ok_or_else(invalide)?;
+    let sha_valide = sha.len() == 64
+        && sha
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f'));
+    if !sha_valide {
+        return Err(invalide());
+    }
+    Ok((url.to_string(), sha.to_string()))
+}
+
+/// `_resoudre` : choisit une version par paquet, verrou d'abord, index ensuite.
+///
+/// La recherche est un **retour sur trace** : à chaque paquet non encore
+/// choisi, on essaie le verrou s'il satisfait les contraintes, puis les
+/// versions de l'index de la plus récente à la plus ancienne. Les limites
+/// (200 paquets, 10 000 essais) sont celles du Python.
+fn resoudre(
+    deps: &[(String, String)],
+    verrou: &Json,
+    registre: &mut Registre,
+    temporaire: &Path,
+) -> Result<Vec<(String, Choix)>, ErreurPaquet> {
+    let mut cache: Vec<((String, String, String, String), Choix)> = Vec::new();
+    let mut essais = 0usize;
+    let contraintes: Vec<(String, Vec<String>)> =
+        deps.iter().map(|(nom, c)| (nom.clone(), vec![c.clone()])).collect();
+    let choix: Vec<(String, Choix)> = Vec::new();
+    resoudre_recherche(
+        contraintes,
+        choix,
+        verrou,
+        registre,
+        temporaire,
+        &mut cache,
+        &mut essais,
+    )?
+    .ok_or_else(|| {
+        ErreurPaquet::nouveau(
+            "dépendances incompatibles ou paquet/version introuvable ; vérifiez les contraintes \
+             et l'index",
+        )
+    })
+}
+
+/// Le `chercher` récursif du Python, avec le cache et le compteur d'essais.
+#[allow(clippy::too_many_arguments)]
+fn resoudre_recherche(
+    contraintes: Vec<(String, Vec<String>)>,
+    choix: Vec<(String, Choix)>,
+    verrou: &Json,
+    registre: &mut Registre,
+    temporaire: &Path,
+    cache: &mut Vec<((String, String, String, String), Choix)>,
+    essais: &mut usize,
+) -> Result<Option<Vec<(String, Choix)>>, ErreurPaquet> {
+    *essais += 1;
+    if contraintes.len() > 200 || *essais > 10_000 {
+        return Err(ErreurPaquet::nouveau(
+            "graphe de dépendances trop complexe (limite : 200 paquets, 10000 essais)",
+        ));
+    }
+    // Une contrainte déjà posée n'est plus satisfaite : impasse.
+    for (nom, exigences) in &contraintes {
+        if let Some((_, paquet)) = choix.iter().find(|(n, _)| n == nom) {
+            for exigence in exigences {
+                if !accepte(&paquet.version, exigence)? {
+                    return Ok(None);
+                }
+            }
+        }
+    }
+    let Some(restant) = contraintes
+        .iter()
+        .find(|(nom, _)| !choix.iter().any(|(c, _)| c == nom))
+        .map(|(nom, _)| nom.clone())
+    else {
+        return Ok(Some(choix));
+    };
+    let exigences = contraintes
+        .iter()
+        .find(|(nom, _)| nom == &restant)
+        .map(|(_, e)| e.clone())
+        .expect("le paquet restant a des contraintes");
+    let mut candidats: Vec<(String, Json)> = Vec::new();
+    if let Some(pin) = verrou.obtenir(&restant) {
+        let version_pin = pin.texte_ou_vide("version");
+        let accepte_pin = exigences
+            .iter()
+            .map(|c| accepte(&version_pin, c))
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .all(|ok| ok);
+        if pin.est_objet() && accepte_pin {
+            candidats.push((version_pin, pin.clone()));
+        }
+    }
+    // `possibilites()` est **paresseux** en Python : le verrou d'abord, puis
+    // l'index seulement si aucun candidat du verrou ne mène à une solution.
+    // Consulter l'index trop tôt ferait échouer une installation qui n'en a
+    // pas besoin (index absent, réseau coupé).
+    let mut possibilites: Vec<(String, Json)> = candidats.clone();
+    let mut index_consulte = false;
+    let mut avancement = 0usize;
+    loop {
+        let suivant = if avancement < possibilites.len() {
+            let element = possibilites[avancement].clone();
+            avancement += 1;
+            Some(element)
+        } else if !index_consulte {
+            index_consulte = true;
+            let mut triees = registre.versions(&restant)?;
+            triees.sort_by(|(a, _), (b, _)| {
+                version_valid(b).unwrap().cmp(&version_valid(a).unwrap())
+            });
+            for (version, source) in triees {
+                if candidats.iter().any(|(v, _)| v == &version) {
+                    continue;
+                }
+                let ok = exigences
+                    .iter()
+                    .map(|c| accepte(&version, c))
+                    .collect::<Result<Vec<_>, _>>()?
+                    .into_iter()
+                    .all(|ok| ok);
+                if ok {
+                    possibilites.push((version, source));
+                }
+            }
+            continue;
+        } else {
+            None
+        };
+        let Some((version, source)) = suivant else {
+            break;
+        };
+        let (url, sha) = source_valide(&source)?;
+        let paquet = charger_paquet(&restant, &version, &url, &sha, registre, temporaire, cache)?;
+        let mut nouvelles = contraintes.clone();
+        for (nom, contrainte) in &paquet.dependances {
+            match nouvelles.iter_mut().find(|(n, _)| n == nom) {
+                Some((_, liste)) => liste.push(contrainte.clone()),
+                None => nouvelles.push((nom.clone(), vec![contrainte.clone()])),
+            }
+        }
+        let mut choix_suivant = choix.clone();
+        choix_suivant.push((restant.clone(), paquet));
+        if let Some(resultat) = resoudre_recherche(
+            nouvelles,
+            choix_suivant,
+            verrou,
+            registre,
+            temporaire,
+            cache,
+            essais,
+        )? {
+            return Ok(Some(resultat));
+        }
+    }
+    Ok(None)
+}
+
+/// `charger` : télécharge, vérifie le SHA-256, extrait, contrôle l'identité.
+#[allow(clippy::too_many_arguments)]
+fn charger_paquet(
+    nom: &str,
+    version: &str,
+    url: &str,
+    sha: &str,
+    registre: &Registre,
+    temporaire: &Path,
+    cache: &mut Vec<((String, String, String, String), Choix)>,
+) -> Result<Choix, ErreurPaquet> {
+    let cle = (
+        nom.to_string(),
+        version.to_string(),
+        url.to_string(),
+        sha.to_string(),
+    );
+    if let Some((_, paquet)) = cache.iter().find(|(c, _)| c == &cle) {
+        return Ok(paquet.clone());
+    }
+    let adresse = Adresse::analyser(url, Some(&registre.adresse));
+    let contenu = telecharger(&adresse, MAX_ARCHIVE)?;
+    if sha256(&contenu) != sha {
+        return Err(ErreurPaquet::nouveau(format!(
+            "SHA-256 incorrect pour {nom}@{version}"
+        )));
+    }
+    let dossier = temporaire.join(format!("archive-{}", cache.len()));
+    std::fs::create_dir_all(&dossier)
+        .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+    let manifeste = extraire(&contenu, &dossier)?;
+    if manifeste.texte_ou_vide("nom") != nom || manifeste.texte_ou_vide("version") != version {
+        return Err(ErreurPaquet::nouveau(format!(
+            "identité du paquet différente de l'index : {nom}@{version}"
+        )));
+    }
+    let paquet = Choix {
+        version: version.to_string(),
+        url: url.to_string(),
+        sha256: sha.to_string(),
+        dependances: contraintes(&manifeste),
+        dossier,
+    };
+    cache.push((cle, paquet.clone()));
+    Ok(paquet)
+}
+
+// ------------------------------------------------------------------ écriture
+
+/// `_enregistrer` : prépare `nck_modules` et les métadonnées à côté, puis les
+/// met en place ; en cas d'`OSError`, tout est remis dans son état d'avant.
+fn enregistrer(
+    racine: &Path,
+    manifeste: &Json,
+    choix: &[(String, Choix)],
+    travail: &Path,
+) -> Result<(), ErreurPaquet> {
+    let modules = travail.join("modules");
+    std::fs::create_dir_all(&modules)
+        .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+    for (nom, paquet) in choix {
+        copier_arbre(&paquet.dossier, &modules.join(nom))
+            .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+    }
+    let mut tries: Vec<&(String, Choix)> = choix.iter().collect();
+    tries.sort_by(|(a, _), (b, _)| a.cmp(b));
+    let paquets: Vec<(String, Json)> = tries
+        .iter()
+        .map(|(nom, paquet)| {
+            (
+                nom.clone(),
+                Json::Objet(vec![
+                    ("version".into(), Json::Texte(paquet.version.clone())),
+                    ("url".into(), Json::Texte(paquet.url.clone())),
+                    ("sha256".into(), Json::Texte(paquet.sha256.clone())),
+                    (
+                        "dependances".into(),
+                        Json::Objet(
+                            paquet
+                                .dependances
+                                .iter()
+                                .map(|(n, c)| (n.clone(), Json::Texte(c.clone())))
+                                .collect(),
+                        ),
+                    ),
+                ]),
+            )
+        })
+        .collect();
+    let verrou = Json::Objet(vec![
+        ("format".into(), Json::Entier(1)),
+        ("paquets".into(), Json::Objet(paquets)),
+    ]);
+
+    // L'état d'avant, pour la restauration.
+    let avant: Vec<(String, Option<Vec<u8>>)> = [MANIFESTE, VERROU]
+        .iter()
+        .map(|nom| {
+            let chemin = racine.join(nom);
+            (
+                nom.to_string(),
+                std::fs::read(&chemin).ok(),
+            )
+        })
+        .collect();
+    let cible = racine.join("nck_modules");
+    let sauvegarde = travail.join("anciens-modules");
+    let mut deplace = false;
+    let mut installe = false;
+
+    let resultat = (|| -> Result<(), ErreurPaquet> {
+        if cible.exists() {
+            std::fs::rename(&cible, &sauvegarde)
+                .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+            deplace = true;
+        }
+        std::fs::rename(&modules, &cible).map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+        installe = true;
+        for (nom, objet) in [(MANIFESTE, manifeste.clone()), (VERROU, verrou.clone())] {
+            let nouveau = travail.join(nom);
+            std::fs::write(&nouveau, ecrire_json(&objet))
+                .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+            std::fs::rename(&nouveau, racine.join(nom))
+                .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+        }
+        Ok(())
+    })();
+
+    if let Err(erreur) = resultat {
+        // La restauration : `shutil.rmtree(cible)`, retour de la sauvegarde, et
+        // les métadonnées d'origine réécrites (ou supprimées si absentes).
+        if installe {
+            let _ = std::fs::remove_dir_all(&cible);
+        }
+        if deplace {
+            let _ = std::fs::rename(&sauvegarde, &cible);
+        }
+        for (nom, contenu) in &avant {
+            let chemin = racine.join(nom);
+            match contenu {
+                Some(octets) => {
+                    let _ = std::fs::write(&chemin, octets);
+                }
+                None => {
+                    let _ = std::fs::remove_file(&chemin);
+                }
+            }
+        }
+        return Err(erreur);
+    }
+    Ok(())
+}
+
+/// `shutil.copytree` : récursif, dossiers compris.
+fn copier_arbre(source: &Path, destination: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(destination)?;
+    for entree in std::fs::read_dir(source)? {
+        let entree = entree?;
+        let depuis = entree.path();
+        let vers = destination.join(entree.file_name());
+        if depuis.is_dir() {
+            copier_arbre(&depuis, &vers)?;
+        } else {
+            std::fs::copy(&depuis, &vers)?;
+        }
+    }
+    Ok(())
+}
+
+/// Le `TemporaryDirectory(prefix='.nck-install-', dir=racine)` du Python.
+struct Temporaire {
+    chemin: Option<PathBuf>,
+}
+
+impl Temporaire {
+    fn nouveau(racine: &Path) -> Result<Temporaire, ErreurPaquet> {
+        static COMPTEUR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let numero = COMPTEUR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let chemin = racine.join(format!(
+            ".nck-install-{}-{}",
+            std::process::id(),
+            numero
+        ));
+        std::fs::create_dir_all(&chemin)
+            .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+        Ok(Temporaire {
+            chemin: Some(chemin),
+        })
+    }
+
+    fn chemin(&self) -> &Path {
+        self.chemin.as_ref().expect("dossier temporaire ouvert")
+    }
+}
+
+impl Drop for Temporaire {
+    fn drop(&mut self) {
+        if let Some(chemin) = self.chemin.take() {
+            let _ = std::fs::remove_dir_all(chemin);
+        }
+    }
+}
+
+// ============================================================ commande installer
+
+/// `installer(specification, index, retirer)` : ajoute (ou retire) une
+/// dépendance, résout le graphe, puis met les modules en place.
+///
+/// Rend les versions retenues, triées par nom — l'ordre du
+/// « Dépendances installées : … » de la CLI.
+pub fn installer(
+    specification: Option<&str>,
+    index: Option<&str>,
+    retirer: Option<&str>,
+) -> Result<Vec<(String, String)>, ErreurPaquet> {
+    let racine = projet(None)?;
+    let manifeste = valider_manifeste(&lire_json(&racine.join(MANIFESTE))?)?;
+    let mut deps = contraintes(&manifeste);
+    let mut ajout: Option<String> = None;
+    if let Some(specification) = specification {
+        let (nom, separateur, contrainte) = match specification.split_once('@') {
+            Some((nom, contrainte)) => (nom, true, contrainte),
+            None => (specification, false, "*"),
+        };
+        if !nom_valide(nom) {
+            return Err(ErreurPaquet::nouveau("nom de paquet invalide"));
+        }
+        ajout = Some(nom.to_string());
+        let contrainte = contrainte.to_string();
+        accepte("0.0.0", &contrainte)?;
+        definir(&mut deps, nom, &contrainte);
+        let _ = separateur;
+    }
+    if let Some(retirer) = retirer {
+        if !deps.iter().any(|(nom, _)| nom == retirer) {
+            return Err(ErreurPaquet::nouveau(format!(
+                "{retirer} n'est pas une dépendance directe du projet"
+            )));
+        }
+        deps.retain(|(nom, _)| nom != retirer);
+    }
+    let ancien = {
+        let chemin = racine.join(VERROU);
+        if chemin.exists() {
+            lire_json(&chemin)?
+        } else {
+            Json::Objet(vec![
+                ("format".into(), Json::Entier(1)),
+                ("paquets".into(), Json::Objet(Vec::new())),
+            ])
+        }
+    };
+    let format_ok = matches!(ancien.obtenir("format"), Some(Json::Entier(1)));
+    let paquets_ok = ancien.obtenir("paquets").is_some_and(Json::est_objet);
+    if !format_ok || !paquets_ok {
+        return Err(ErreurPaquet::nouveau(
+            "format de paquet.verrou.json invalide ou non pris en charge",
+        ));
+    }
+    let verrou = ancien.obtenir("paquets").expect("vérifié").clone();
+
+    let temporaire = Temporaire::nouveau(&racine)?;
+    let mut registre = Registre::nouveau(index);
+    let choix = resoudre(&deps, &verrou, &mut registre, temporaire.chemin())?;
+    // Sans `@`, la contrainte devient la version résolue en `^`.
+    if let Some(ajout) = &ajout {
+        if !specification.expect("spécification présente").contains('@') {
+            let version = choix
+                .iter()
+                .find(|(nom, _)| nom == ajout)
+                .map(|(_, paquet)| paquet.version.clone())
+                .unwrap_or_default();
+            let precédente = deps
+                .iter()
+                .find(|(nom, _)| nom == ajout)
+                .map(|(_, c)| c.clone())
+                .unwrap_or_default();
+            let _ = precédente;
+            definir(&mut deps, ajout, &format!("^{version}"));
+        }
+    }
+    let mut manifeste_final = manifeste.clone();
+    manifeste_final.mettre(
+        "dependances",
+        Json::Objet(
+            deps.iter()
+                .map(|(nom, contrainte)| (nom.clone(), Json::Texte(contrainte.clone())))
+                .collect(),
+        ),
+    );
+    enregistrer(&racine, &manifeste_final, &choix, temporaire.chemin())?;
+    let mut versions: Vec<(String, String)> = choix
+        .iter()
+        .map(|(nom, paquet)| (nom.clone(), paquet.version.clone()))
+        .collect();
+    versions.sort_by(|(a, _), (b, _)| a.cmp(b));
+    Ok(versions)
+}
+
+/// `deps[nom] = contrainte` : mise à jour en place, sinon ajout en fin.
+fn definir(deps: &mut Vec<(String, String)>, nom: &str, contrainte: &str) {
+    match deps.iter_mut().find(|(n, _)| n == nom) {
+        Some((_, c)) => *c = contrainte.to_string(),
+        None => deps.push((nom.to_string(), contrainte.to_string())),
+    }
 }
 
 // ======================================================================== JSON
@@ -2238,3 +3012,41 @@ mod tests_zip {
     }
 }
 
+
+// ======================================= adresses : confrontation au Python
+
+#[cfg(test)]
+mod tests_adresses {
+    use super::*;
+
+    fn adresse_texte(valeur: &str, base: Option<&str>) -> String {
+        let base = base.map(|b| Adresse::analyser(b, None));
+        Adresse::analyser(valeur, base.as_ref()).texte()
+    }
+
+    /// La table vient de `paquets._adresse` (courant `/tmp`).
+    #[test]
+    fn adresse_identique_au_python() {
+        let cas: &[(&str, Option<&str>, &str)] = &[
+            ("/tmp/idx/index.json", None, "file:///tmp/idx/index.json"),
+            ("idx/index.json", None, "file:///tmp/idx/index.json"),
+            ("file:///tmp/idx/index.json", None, "file:///tmp/idx/index.json"),
+            ("https://exemple.org/i.json", None, "https://exemple.org/i.json"),
+            ("archives/a.zip", Some("file:///tmp/idx/index.json"), "file:///tmp/idx/archives/a.zip"),
+            ("../c.zip", Some("file:///tmp/idx/index.json"), "file:///tmp/c.zip"),
+            ("./b.zip", Some("file:///tmp/idx/index.json"), "file:///tmp/idx/b.zip"),
+            ("/abs/d.zip", Some("file:///tmp/idx/index.json"), "file:///abs/d.zip"),
+            ("https://x.org/e.zip", Some("file:///tmp/idx/index.json"), "https://x.org/e.zip"),
+            ("a/../b.zip", Some("file:///tmp/idx/index.json"), "file:///tmp/idx/b.zip"),
+            ("a.zip", Some("https://exemple.org/idx/index.json"), "https://exemple.org/idx/a.zip"),
+            ("ftp://x/y.zip", None, "ftp://x/y.zip"),
+        ];
+        // Le Python tournait dans `/tmp` : on s'y place pour les chemins relatifs.
+        let ancien = std::env::current_dir().expect("dossier courant");
+        std::env::set_current_dir("/tmp").expect("/tmp accessible");
+        for (valeur, base, attendu) in cas {
+            assert_eq!(adresse_texte(valeur, *base), *attendu, "adresse {valeur:?} (base {base:?})");
+        }
+        std::env::set_current_dir(ancien).expect("retour au dossier");
+    }
+}

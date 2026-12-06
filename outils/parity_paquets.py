@@ -110,6 +110,51 @@ def scene_manifeste_casse(racine):
 # `dossier` vaut "" pour la racine de la scène ou un sous-dossier.
 
 
+def preparer_index_local(racine):
+    """Un index `file:` avec deux paquets, dont un transitif, et des archives."""
+    import hashlib
+    import zipfile
+    index_dir = os.path.join(racine, "index")
+    os.makedirs(os.path.join(index_dir, "archives"), exist_ok=True)
+
+    def paquet(nom, version, dependances):
+        manifeste = {"nom": nom, "version": version, "description": "",
+                     "point_entree": "module.nck", "dependances": dependances}
+        chemin = os.path.join(index_dir, "archives", f"{nom}-{version}.zip")
+        with zipfile.ZipFile(chemin, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("paquet.json",
+                             json.dumps(manifeste, ensure_ascii=False, indent=2) + "\n")
+            archive.writestr("module.nck",
+                             f"fonction qui() -> texte:\n    retourner \"{nom} {version}\"\nfin\n")
+        with open(chemin, "rb") as flux:
+            return hashlib.sha256(flux.read()).hexdigest()
+
+    maths_12 = paquet("maths", "1.2.0", {})
+    maths_13 = paquet("maths", "1.3.0", {})
+    utils = paquet("utils", "0.1.0", {"maths": "^1.2"})
+    index = {
+        "maths": {"versions": {
+            "1.2.0": {"url": "archives/maths-1.2.0.zip", "sha256": maths_12},
+            "1.3.0": {"url": "archives/maths-1.3.0.zip", "sha256": maths_13},
+        }},
+        "utils": {"versions": {
+            "0.1.0": {"url": "archives/utils-0.1.0.zip", "sha256": utils},
+        }},
+    }
+    with open(os.path.join(index_dir, "index.json"), "w", encoding="utf-8") as flux:
+        flux.write(json.dumps(index, indent=2) + "\n")
+
+
+def scene_installation(racine):
+    """Un projet vierge ; l'index local est écrit à part, identique des deux côtés."""
+    ecrire(racine, "paquet.json", json.dumps({
+        "nom": "essai", "version": "0.1.0", "description": "",
+        "point_entree": "module.nck", "dependances": {},
+    }, ensure_ascii=False, indent=2) + "\n")
+    ecrire(racine, "module.nck", "// Point d’entrée du paquet NCK.\n")
+    preparer_index_local(racine)
+
+
 SCENES = [
     ("paquet-installe", scene_paquet, [
         (["prog.nck"], None, ""),
@@ -121,6 +166,28 @@ SCENES = [
     ("projet-declare", scene_projet, [
         (["paquets"], None, ""),
         (["paquets"], None, "sous"),
+    ]),
+    ("installation", scene_installation, [
+        (["installer", "maths", "--index", "index/index.json"], None, ""),
+        (["paquets"], None, ""),
+        # déjà installé : la résolution repart du verrou
+        (["installer"], None, ""),
+        (["installer", "utils", "--index", "index/index.json"], None, ""),
+        (["paquets"], None, ""),
+        # `maths` est transitive : la retirer comme directe échoue
+        (["desinstaller", "maths", "--index", "index/index.json"], None, ""),
+        (["desinstaller", "utils", "--index", "index/index.json"], None, ""),
+        (["paquets"], None, ""),
+        # contrainte explicite, puis paquet absent de l'index
+        (["installer", "maths@^1.2", "--index", "index/index.json"], None, ""),
+        (["installer", "inconnu", "--index", "index/index.json"], None, ""),
+        # le verrou satisfait encore : l'index indiqué n'est pas ouvert
+        # (`possibilites()` est un générateur : zéro accès réseau)
+        # contrainte que le verrou ne satisfait pas : l'index absent est lu
+        (["installer", "maths@^2", "--index", "index/absent.json"], None, ""),
+        # nom invalide et contrainte impossible
+        (["installer", "Maths", "--index", "index/index.json"], None, ""),
+        (["installer", "maths@1", "--index", "index/index.json"], None, ""),
     ]),
     ("projet-neuf", lambda racine: None, [
         # nom dérivé du dossier courant
@@ -149,8 +216,8 @@ SCENES = [
 ]
 
 
-def une_passe(commande, dossier, entree=""):
-    environnement = dict(os.environ)
+def une_passe(commande, dossier, entree="", environnement=None):
+    environnement = dict(os.environ) if environnement is None else dict(os.environ, **environnement)
     environnement["PYTHONPATH"] = RACINE
     resultat = subprocess.run(
         commande, input=entree.encode("utf-8"), capture_output=True,
@@ -176,7 +243,10 @@ def ecrire_programme(dossier, nom, contenu):
 def jouer(racine, commande, dossier_relatif):
     dossier = os.path.join(racine, dossier_relatif) if dossier_relatif else racine
     os.makedirs(dossier, exist_ok=True)
-    return une_passe(commande, dossier)
+    # `NCK_INDEX` : les deux moteurs voient le même index local, donc
+    # `nck installer` sans `--index` peut repartir du verrou sans réseau.
+    environnement = {"NCK_INDEX": os.path.join(racine, "index", "index.json")}
+    return une_passe(commande, dossier, environnement=environnement)
 
 
 def preparer_archives():

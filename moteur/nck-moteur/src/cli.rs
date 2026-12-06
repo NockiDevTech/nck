@@ -644,9 +644,12 @@ pub fn principal(args: &[String]) -> i32 {
         Demande::Serveur => non_portee("serveur"),
         Demande::Init { nom } => commande_init(nom.as_deref()),
         Demande::Paquets => commande_paquets(),
-        // `paquets.py` (P5) : installation et désinstallation attendent ZIP et
-        // SHA-256 (tranche suivante).
-        Demande::Installer { .. } | Demande::Desinstaller { .. } => non_portee("paquets"),
+        Demande::Installer { paquet, index } => {
+            commande_installer(paquet.as_deref(), index.as_deref(), None)
+        }
+        Demande::Desinstaller { paquet, index } => {
+            commande_installer(None, index.as_deref(), Some(paquet.as_str()))
+        }
     }
 }
 
@@ -659,6 +662,30 @@ fn commande_init(nom: Option<&str>) -> i32 {
         }
         Err(erreur) => {
             // Python attrape `(ErreurPaquet, OSError)` ici.
+            ecrire_erreur(&format!("Erreur : {erreur}"));
+            1
+        }
+    }
+}
+
+/// `cli.main`, branches `installer` et `desinstaller` : résout le graphe,
+/// télécharge et vérifie les archives, puis met les modules en place.
+fn commande_installer(paquet: Option<&str>, index: Option<&str>, retirer: Option<&str>) -> i32 {
+    match crate::paquets::installer(paquet, index, retirer) {
+        Ok(versions) => {
+            let liste = if versions.is_empty() {
+                "aucune".to_string()
+            } else {
+                versions
+                    .iter()
+                    .map(|(nom, version)| format!("{nom}@{version}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            ecrire_ligne(&format!("Dépendances installées : {liste}"));
+            0
+        }
+        Err(erreur) => {
             ecrire_erreur(&format!("Erreur : {erreur}"));
             1
         }
