@@ -209,8 +209,10 @@ pub fn nom_module(chemin: &str) -> String {
 
 /// `repr()` Python d'une chaîne, pour les messages (« le champ 'nom' … »).
 /// Les noms NCK sont des identifiants (guillemets/apostrophes impossibles) :
-/// le cas courant est simplement `'nom'`. Les échappements couvrent tout de
-/// même les caractères spéciaux (`\n`, `\r`, `\t`, `\\`, guillemets).
+/// le cas courant est simplement `'nom'`. Les échappements couvrent les
+/// caractères spéciaux (`\n`, `\r`, `\t`, `\\`, guillemets) et, comme
+/// Python, les caractères **non imprimables** — `\x00`, `\x01`, `\x7f` —
+/// que le gestionnaire de paquets peut recevoir d'un chemin hostile.
 pub fn repr_py(s: &str) -> String {
     let guillemet = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
     let mut sortie = String::with_capacity(s.len() + 2);
@@ -225,12 +227,61 @@ pub fn repr_py(s: &str) -> String {
                 sortie.push('\\');
                 sortie.push(g);
             }
+            // `repr` échappe tout ce qui n'est pas imprimable : contrôles,
+            // format, séparateurs de ligne, espaces insécables… (catégorie
+            // Unicode « Other » ou « Separator »).
+            c if non_imprimable(c) => sortie.push_str(&echappement_unicode(c)),
             _ => sortie.push(c),
         }
     }
     sortie.push(guillemet);
     sortie
 }
+/// Les caractères que `repr()` de Python échappe : catégories Unicode
+/// `Cc`, `Cf`, `Cs`, `Co`, `Cn` et `Z*` — plus les deux caractères de l'espace
+/// ASCII que `str.isprintable()` exclut déjà (0x20 est imprimable).
+fn non_imprimable(c: char) -> bool {
+    let code = c as u32;
+    matches!(code, 0x00..=0x1F | 0x7F..=0x9F)
+        // Espaces et format : insécable, trait d'union conditionnel, séparateurs
+        // de ligne, marques de direction, sélecteurs de variante…
+        || matches!(
+            code,
+            0x00A0
+                | 0x00AD
+                | 0x0600..=0x0605
+                | 0x061C
+                | 0x06DD
+                | 0x070F
+                | 0x1680
+                | 0x180E
+                | 0x2000..=0x200F
+                | 0x2028..=0x202F
+                | 0x205F..=0x2064
+                | 0x2066..=0x2069
+                | 0x3000
+                | 0xFEFF
+                | 0xFFF9..=0xFFFB
+        )
+        // Non-caractères et plans privés : Python les échappe aussi.
+        || matches!(code, 0xFDD0..=0xFDEF)
+        || (code & 0xFFFE) == 0xFFFE
+        || matches!(code, 0xE000..=0xF8FF | 0xF0000..=0x10FFFF)
+}
+
+/// L'échappement de `repr` : `\x00` pour les contrôles, `\uXXXX` au-delà,
+/// `\UXXXXXXXX` pour les caractères hors du plan multilingue de base.
+fn echappement_unicode(c: char) -> String {
+    let code = c as u32;
+    if code <= 0xFF {
+        format!("\\x{code:02x}")
+    } else if code <= 0xFFFF {
+        format!("\\u{code:04x}")
+    } else {
+        format!("\\U{code:08x}")
+    }
+}
+
 // ============================================================ natifs : types
 
 /// Type attendu d'un argument natif : un seul type, ou une liste

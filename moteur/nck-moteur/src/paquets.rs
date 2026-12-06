@@ -26,7 +26,10 @@
 //! s'écrit pas à la main. Voir la note de `PLAN.md` (§ P5) et la décision
 //! d'`outils/parity_paquets.py`.
 
+use crate::modules::absolutiser;
 use crate::verificateur::repr_py;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 
 /// `paquets.MANIFESTE`.
 pub const MANIFESTE: &str = "paquet.json";
@@ -179,6 +182,303 @@ pub fn accepte(v: &str, contrainte: &str) -> Result<bool, ErreurPaquet> {
         _ => return Ok(courant == minimum),
     };
     Ok(minimum <= courant && courant < maximum)
+}
+
+// =============================================================== manifestes
+
+/// [`lire_json`] : le fichier doit contenir un **objet** JSON.
+pub fn lire_json(chemin: &Path) -> Result<Json, ErreurPaquet> {
+    let brut = std::fs::read(chemin).map_err(|erreur| {
+        // Python colle le message de l'OS : « No such file or directory ».
+        ErreurPaquet::nouveau(format!(
+            "impossible de lire {} : {}",
+            chemin.display(),
+            message_os(&erreur)
+        ))
+    })?;
+    let texte = String::from_utf8(brut).map_err(|erreur| {
+        ErreurPaquet::nouveau(format!(
+            "impossible de lire {} : {}",
+            chemin.display(),
+            erreur.utf8_error()
+        ))
+    })?;
+    let valeur = analyser(&texte).map_err(|erreur| {
+        ErreurPaquet::nouveau(format!("impossible de lire {} : {}", chemin.display(), erreur.message))
+    })?;
+    if !valeur.est_objet() {
+        return Err(ErreurPaquet::nouveau(format!(
+            "{} doit contenir un objet JSON",
+            chemin.display()
+        )));
+    }
+    Ok(valeur)
+}
+
+/// Le message de l'`OSError` de Python pour les deux cas qui comptent ici.
+/// `std::io::Error` n'expose pas le `strerror` : on le nomme pour rester
+/// lisible, sans prétendre à la parité mot pour mot des erreurs système.
+fn message_os(erreur: &std::io::Error) -> String {
+    match erreur.kind() {
+        std::io::ErrorKind::NotFound => "No such file or directory".to_string(),
+        std::io::ErrorKind::PermissionDenied => "Permission denied".to_string(),
+        std::io::ErrorKind::IsADirectory => "Is a directory".to_string(),
+        _ => erreur.to_string(),
+    }
+}
+
+/// `chemin_sur` : un chemin relatif portable, segment par segment. Rend le
+/// chemin découpé (`PurePosixPath` de Python, réduit à ses morceaux).
+pub fn chemin_sur(chemin: &str) -> Result<Vec<String>, ErreurPaquet> {
+    let interdit = chemin.is_empty()
+        || chemin.contains('\\')
+        || chemin.contains(':')
+        || chemin.contains('\0')
+        || chemin.starts_with('/')
+        || chemin
+            .split('/')
+            .any(|segment| segment.is_empty() || segment == "." || segment == "..");
+    if interdit {
+        return Err(ErreurPaquet::nouveau(format!(
+            "chemin de paquet interdit : {}",
+            repr_py(chemin)
+        )));
+    }
+    let segments: Vec<String> = chemin.split('/').map(str::to_string).collect();
+    for segment in &segments {
+        // Le nom **avant** le premier point : `con.txt` est réservé sous Windows.
+        let reserve = segment
+            .split('.')
+            .next()
+            .unwrap_or("")
+            .to_uppercase();
+        if non_portable(segment) || nom_reserve_windows(&reserve) {
+            return Err(ErreurPaquet::nouveau(format!(
+                "chemin de paquet non portable : {}",
+                repr_py(chemin)
+            )));
+        }
+    }
+    Ok(segments)
+}
+
+fn non_portable(segment: &str) -> bool {
+    segment.ends_with('.')
+        || segment.ends_with(' ')
+        || segment
+            .chars()
+            .any(|c| (c as u32) < 32 || matches!(c, '<' | '>' | '"' | '|' | '?' | '*'))
+}
+
+fn nom_reserve_windows(nom: &str) -> bool {
+    matches!(nom, "CON" | "PRN" | "AUX" | "NUL")
+        || ((nom.starts_with("COM") || nom.starts_with("LPT"))
+            && nom.len() == 4
+            && nom.as_bytes()[3].is_ascii_digit()
+            && nom.as_bytes()[3] != b'0')
+}
+
+/// `valider_manifeste` : rend le manifeste **complété** (`point_entree` et
+/// `dependances` ont une valeur par défaut), l'ordre des clés d'origine
+/// préservé — `{**objet, ...}` met à jour en place.
+pub fn valider_manifeste(objet: &Json) -> Result<Json, ErreurPaquet> {
+    let Some(paires) = objet.objet() else {
+        return Err(ErreurPaquet::nouveau("le manifeste doit être un objet JSON"));
+    };
+    match objet.obtenir("nom") {
+        Some(Json::Texte(nom)) if nom_valide(nom) => {}
+        _ => {
+            return Err(ErreurPaquet::nouveau(
+                "nom de paquet invalide (exemple : maths-plus)",
+            ))
+        }
+    }
+    match objet.obtenir("version") {
+        Some(Json::Texte(v)) => {
+            version_valid(v)?;
+        }
+        _ => {
+            // `version(None)` : le `repr()` de Python rend `None`.
+            return Err(ErreurPaquet::nouveau(
+                "version invalide : None (attendu : majeur.mineur.correctif)",
+            ));
+        }
+    }
+    if let Some(description) = objet.obtenir("description") {
+        if !description.est_chaine() {
+            return Err(ErreurPaquet::nouveau("description doit être un texte"));
+        }
+    }
+    let entree = objet.texte_ou_vide("point_entree");
+    let entree = if entree.is_empty() && objet.obtenir("point_entree").is_none() {
+        "module.nck".to_string()
+    } else {
+        entree
+    };
+    chemin_sur(&entree)?;
+    if !entree.ends_with(".nck") {
+        return Err(ErreurPaquet::nouveau(
+            "point_entree doit désigner un fichier .nck",
+        ));
+    }
+    let dependances = match objet.obtenir("dependances") {
+        None => Json::Objet(Vec::new()),
+        Some(deps) if deps.est_objet() => deps.clone(),
+        Some(_) => {
+            return Err(ErreurPaquet::nouveau(
+                "dependances doit être un objet JSON",
+            ))
+        }
+    };
+    for (nom, contrainte) in dependances.objet().expect("objet vérifié") {
+        match contrainte {
+            Json::Texte(c) if nom_valide(nom) => {
+                // Une contrainte impossible lève ici, pas à l'installation.
+                accepte("0.0.0", c)?;
+            }
+            _ => {
+                return Err(ErreurPaquet::nouveau(
+                    "dépendance invalide : nom et contrainte de version attendus",
+                ))
+            }
+        }
+    }
+    let mut complet = Json::Objet(paires.clone());
+    complet.mettre("point_entree", Json::Texte(entree));
+    complet.mettre("dependances", dependances);
+    Ok(complet)
+}
+
+/// La contrainte d'une dépendance, ou `"*"` si le manifeste n'en donne pas.
+pub fn contraintes(manifeste: &Json) -> Vec<(String, String)> {
+    match manifeste.obtenir("dependances") {
+        Some(Json::Objet(paires)) => paires
+            .iter()
+            .filter_map(|(nom, valeur)| match valeur {
+                Json::Texte(c) => Some((nom.clone(), c.clone())),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `projet` : le dossier du `paquet.json` le plus proche, en remontant.
+pub fn projet(depuis: Option<&Path>) -> Result<PathBuf, ErreurPaquet> {
+    let base = match depuis {
+        Some(chemin) => PathBuf::from(absolutiser(&chemin.to_string_lossy())),
+        None => std::env::current_dir()
+            .map(|dossier| PathBuf::from(absolutiser(&dossier.to_string_lossy())))
+            .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?,
+    };
+    let mut dossier = Some(base.as_path());
+    while let Some(courant) = dossier {
+        if courant.join(MANIFESTE).is_file() {
+            return Ok(courant.to_path_buf());
+        }
+        dossier = courant.parent();
+    }
+    Err(ErreurPaquet::nouveau(
+        "aucun paquet.json trouvé ; lancez `nck init` dans votre projet",
+    ))
+}
+
+/// `nck init` : le manifeste (jamais écrasé) et un `module.nck` de départ.
+pub fn initialiser(nom: Option<&str>) -> Result<PathBuf, ErreurPaquet> {
+    let racine = std::env::current_dir()
+        .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+    let chemin = racine.join(MANIFESTE);
+    if chemin.exists() {
+        return Err(ErreurPaquet::nouveau(
+            "paquet.json existe déjà ; aucun fichier n'a été modifié",
+        ));
+    }
+    let nom = match nom {
+        Some(nom) => nom.to_string(),
+        None => {
+            let dossier = racine
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
+            dossier.to_lowercase().replace('_', "-")
+        }
+    };
+    let brouillon = Json::Objet(vec![
+        ("nom".into(), Json::Texte(nom)),
+        ("version".into(), Json::Texte("0.1.0".into())),
+        ("description".into(), Json::Texte(String::new())),
+        ("point_entree".into(), Json::Texte("module.nck".into())),
+        ("dependances".into(), Json::Objet(Vec::new())),
+    ]);
+    let manifeste = valider_manifeste(&brouillon)?;
+    std::fs::write(&chemin, ecrire_json(&manifeste))
+        .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+    let entree = racine.join("module.nck");
+    if !entree.exists() {
+        std::fs::write(&entree, "// Point d’entrée du paquet NCK.\n")
+            .map_err(|erreur| ErreurPaquet::nouveau(erreur.to_string()))?;
+    }
+    Ok(chemin)
+}
+
+/// `entree_paquet` : le fichier d'entrée du manifeste, **dans** le paquet.
+pub fn entree_paquet(dossier: &Path) -> Result<PathBuf, ErreurPaquet> {
+    let manifeste = valider_manifeste(&lire_json(&dossier.join(MANIFESTE))?)?;
+    let point = manifeste.texte_ou_vide("point_entree");
+    let entree = dossier.join(&point);
+    let dedans = entree
+        .starts_with(&dossier)
+        && dossier
+            .components()
+            .count()
+            <= entree.components().count();
+    if !dedans || !entree.is_file() {
+        return Err(ErreurPaquet::nouveau(format!(
+            "point d'entrée introuvable ou hors du paquet : {}",
+            entree.display()
+        )));
+    }
+    Ok(entree)
+}
+
+/// `lister` : dépendances directes et transitives, telles que la CLI les rend.
+pub fn lister() -> Result<Vec<String>, ErreurPaquet> {
+    let racine = projet(None)?;
+    let manifeste = valider_manifeste(&lire_json(&racine.join(MANIFESTE))?)?;
+    let directes = contraintes(&manifeste);
+    let modules = racine.join("nck_modules");
+    let mut noms: BTreeSet<String> = directes.iter().map(|(nom, _)| nom.clone()).collect();
+    if modules.is_dir() {
+        if let Ok(entrees) = std::fs::read_dir(&modules) {
+            for entree in entrees.flatten() {
+                let nom = entree.file_name().to_string_lossy().to_string();
+                if entree.path().is_dir() && nom_valide(&nom) {
+                    noms.insert(nom);
+                }
+            }
+        }
+    }
+    let mut lignes = Vec::new();
+    for nom in noms {
+        let dossier = modules.join(&nom);
+        if dossier.is_dir() {
+            let leur = valider_manifeste(&lire_json(&dossier.join(MANIFESTE))?)?;
+            let etiquette = if directes.iter().any(|(d, _)| d == &nom) {
+                "directe"
+            } else {
+                "transitive"
+            };
+            lignes.push(format!(
+                "{}@{} ({})",
+                nom,
+                leur.texte_ou_vide("version"),
+                etiquette
+            ));
+        } else {
+            lignes.push(format!("{nom} : non installé — lancez `nck installer`"));
+        }
+    }
+    Ok(lignes)
 }
 
 // ======================================================================== JSON
@@ -995,5 +1295,137 @@ mod tests_json {
         assert_eq!(valeur.texte("b"), Some("é"));
         assert_eq!(valeur.texte("c"), Some("😀")); // couple surrogé recomposé
         assert_eq!(valeur.texte("d"), Some("\t"));
+    }
+}
+
+// ------------------------------------- manifestation : confrontation Python
+
+#[cfg(test)]
+mod tests_manifeste {
+    use super::*;
+
+    #[test]
+    fn repr_identique_au_python() {
+        // Table générée depuis `repr()` de Python 3.11.
+        let cas: &[(&str, &str)] = &[
+            ("module.nck", "'module.nck'"),
+            ("a\u{0000}b", "'a\\x00b'"),
+            ("a\u{0001}b", "'a\\x01b'"),
+            ("ab", "'a\\x7fb'"),
+            ("ab", "'a\\x80b'"),
+            ("ab", "'a\\x9fb'"),
+            ("a b", "'a\\xa0b'"),
+            ("a­b", "'a\\xadb'"),
+            ("a​b", "'a\\u200bb'"),
+            ("a b", "'a\\u2028b'"),
+            ("src/../x", "'src/../x'"),
+            ("é/ü.nck", "'é/ü.nck'"),
+            ("a\"b", "'a\"b'"),
+            ("a'b", "\"a'b\""),
+            ("a\tb", "'a\\tb'"),
+            ("a\nb", "'a\\nb'"),
+            ("a\\b", "'a\\\\b'"),
+            ("a￿b", "'a\\uffffb'"),
+            ("a😀b", "'a😀b'"),
+            ("a　b", "'a\\u3000b'"),
+            ("a b", "'a\\u1680b'"),
+            ("", "''"),
+            ("CON.txt", "'CON.txt'"),
+        ];
+        for (brut, attendu) in cas {
+            assert_eq!(crate::verificateur::repr_py(brut), *attendu, "repr de {brut:?}");
+        }
+    }
+
+    #[test]
+    fn chemin_sur_identique_au_python() {
+        // Trois états comme pour les contraintes : accepté, interdit, non portable.
+        let cas: &[(&str, Option<&str>)] = &[
+            ("module.nck", Some("module.nck")),
+            ("a/b.nck", Some("a/b.nck")),
+            ("", None), // chemin de paquet interdit : ''
+            ("a//b", None), // chemin de paquet interdit : 'a//b'
+            (".", None), // chemin de paquet interdit : '.'
+            ("..", None), // chemin de paquet interdit : '..'
+            ("a/./b", None), // chemin de paquet interdit : 'a/./b'
+            ("a/../b", None), // chemin de paquet interdit : 'a/../b'
+            ("/abs", None), // chemin de paquet interdit : '/abs'
+            ("a\\b", None), // chemin de paquet interdit : 'a\\\\b'
+            ("c:x", None), // chemin de paquet interdit : 'c:x'
+            ("a\u{0000}b", None), // chemin de paquet interdit : 'a\\x00b'
+            ("con", None), // chemin de paquet non portable : 'con'
+            ("CON.txt", None), // chemin de paquet non portable : 'CON.txt'
+            ("com1", None), // chemin de paquet non portable : 'com1'
+            ("com0", Some("com0")),
+            ("lpt9", None), // chemin de paquet non portable : 'lpt9'
+            ("aux", None), // chemin de paquet non portable : 'aux'
+            ("nul", None), // chemin de paquet non portable : 'nul'
+            ("prn", None), // chemin de paquet non portable : 'prn'
+            ("conin", Some("conin")),
+            ("x/con/y", None), // chemin de paquet non portable : 'x/con/y'
+            ("a.", None), // chemin de paquet non portable : 'a.'
+            ("a ", None), // chemin de paquet non portable : 'a '
+            ("a b", Some("a b")),
+            ("a<b", None), // chemin de paquet non portable : 'a<b'
+            ("a>b", None), // chemin de paquet non portable : 'a>b'
+            ("a\"b", None), // chemin de paquet non portable : 'a"b'
+            ("a|b", None), // chemin de paquet non portable : 'a|b'
+            ("a?b", None), // chemin de paquet non portable : 'a?b'
+            ("a*b", None), // chemin de paquet non portable : 'a*b'
+            ("a\u{0001}b", None), // chemin de paquet non portable : 'a\\x01b'
+            ("é/ü.nck", Some("é/ü.nck")),
+            ("CON/PRN", None), // chemin de paquet non portable : 'CON/PRN'
+            ("a/CON", None), // chemin de paquet non portable : 'a/CON'
+            ("sub/../x", None), // chemin de paquet interdit : 'sub/../x'
+            ("...", None), // chemin de paquet non portable : '...'
+            ("..a", Some("..a")),
+            ("a..b", Some("a..b")),
+            (".hidden", Some(".hidden")),
+            ("a/.hidden", Some("a/.hidden")),
+            ("a b", Some("a b")),
+            ("a​b", Some("a​b")),
+            ("CON .txt", Some("CON .txt")),
+            ("con..x", None), // chemin de paquet non portable : 'con..x'
+            ("COM1.txt", None), // chemin de paquet non portable : 'COM1.txt'
+            ("lpt0", Some("lpt0")),
+            ("x/", None), // chemin de paquet interdit : 'x/'
+            ("/", None), // chemin de paquet interdit : '/'
+            ("a/b/c.nck", Some("a/b/c.nck")),
+        ];
+        for (chemin, attendu) in cas {
+            match (chemin_sur(chemin), attendu) {
+                (Ok(segments), Some(attendu)) => {
+                    assert_eq!(segments.join("/"), *attendu, "chemin acceptable {chemin:?}")
+                }
+                (Err(_), None) => {}
+                (resultat, attendu) => panic!("chemin {chemin:?} : attendu {attendu:?}, obtenu {resultat:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn valider_manifeste_messages_du_python() {
+        let cas: &[(&str, Option<&str>)] = &[
+            (r#"{}"#, Some("nom de paquet invalide (exemple : maths-plus)")),
+            (r#"{"nom": "maths-plus"}"#, Some("version invalide : None (attendu : majeur.mineur.correctif)")),
+            (r#"{"nom": "Maths", "version": "1.0.0"}"#, Some("nom de paquet invalide (exemple : maths-plus)")),
+            (r#"{"nom": "maths-plus", "version": "1"}"#, Some("version invalide : '1' (attendu : majeur.mineur.correctif)")),
+            (r#"{"nom": "maths-plus", "version": "1.0.0", "description": 1}"#, Some("description doit être un texte")),
+            (r#"{"nom": "maths-plus", "version": "1.0.0", "point_entree": "module.txt"}"#, Some("point_entree doit désigner un fichier .nck")),
+            (r#"{"nom": "maths-plus", "version": "1.0.0", "point_entree": "../x.nck"}"#, Some("chemin de paquet interdit : '../x.nck'")),
+            (r#"{"nom": "maths-plus", "version": "1.0.0", "dependances": []}"#, Some("dependances doit être un objet JSON")),
+            (r#"{"nom": "maths-plus", "version": "1.0.0", "dependances": {"x": 1}}"#, Some("dépendance invalide : nom et contrainte de version attendus")),
+            (r#"{"nom": "maths-plus", "version": "1.0.0", "dependances": {"X": "1.0.0"}}"#, Some("dépendance invalide : nom et contrainte de version attendus")),
+            (r#"{"nom": "maths-plus", "version": "1.0.0", "dependances": {"x": "1"}}"#, Some("version invalide : '1' (attendu : majeur.mineur.correctif)")),
+            (r#"{"nom": "maths-plus", "version": "1.0.0", "dependances": {"x": "*"}}"#, None),
+        ];
+        for (brut, attendu) in cas {
+            let objet = analyser(brut).expect("le corpus est du JSON valide");
+            match (valider_manifeste(&objet), attendu) {
+                (Ok(_), None) => {}
+                (Err(e), Some(attendu)) => assert_eq!(e.message, *attendu, "manifeste {brut}"),
+                (resultat, attendu) => panic!("manifeste {brut} : attendu {attendu:?}, obtenu {resultat:?}"),
+            }
+        }
     }
 }
