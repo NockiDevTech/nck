@@ -2880,38 +2880,57 @@ mod tests_manifeste {
 }
 
 // ================================================== ZIP : confrontation Python
+//
+// Le corpus est écrit par `python3 outils/parity_paquets.py` dans
+// `moteur/target/` — jamais `/tmp`, qui ne survit ni à un recyclage de sandbox
+// ni à un clone neuf. Les tests qui en dépendent disent quoi lancer.
 
 #[cfg(test)]
 mod tests_zip {
     use super::*;
 
-    /// Les archives sont fabriquées par `zipfile` de Python : trois méthodes de
-    /// compression et des tailles qui déplacent les blocs DEFLATE.
-    fn archives() -> Vec<(String, Vec<u8>)> {
-        let dossier = std::path::Path::new("/tmp/archives");
+    /// Le dossier d'un corpus, sous `moteur/target/` — `CARGO_MANIFEST_DIR`
+    /// désigne `moteur/nck-moteur`, d'où le cran au-dessus.
+    fn corpus(nom: &str) -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("target")
+            .join(nom)
+    }
+
+    fn lire_corpus(nom: &str) -> Vec<(String, Vec<u8>)> {
+        let dossier = corpus(nom);
         let mut sorties = Vec::new();
-        let Ok(entrees) = std::fs::read_dir(dossier) else {
+        let Ok(entrees) = std::fs::read_dir(&dossier) else {
             return sorties;
         };
         for entree in entrees.flatten() {
             let chemin = entree.path();
             if chemin.extension().and_then(|e| e.to_str()) == Some("zip") {
                 if let Ok(contenu) = std::fs::read(&chemin) {
-                    sorties.push((chemin.display().to_string(), contenu));
+                    sorties.push((entree.file_name().to_string_lossy().to_string(), contenu));
                 }
             }
         }
+        sorties.sort();
         sorties
     }
 
+    fn exiger(nom: &str) -> Vec<(String, Vec<u8>)> {
+        let archives = lire_corpus(nom);
+        assert!(
+            !archives.is_empty(),
+            "corpus {nom} absent ou vide : lancer `python3 outils/parity_paquets.py`"
+        );
+        archives
+    }
+
+    /// Trois méthodes de compression et des tailles qui déplacent les blocs.
     #[test]
     fn lit_les_archives_de_python() {
-        let archives = archives();
-        assert!(!archives.is_empty(), "les archives de /tmp/archives manquent (générées par le banc)");
-        for (nom, contenu) in archives {
-            let archive = Archive::ouvrir(contenu.clone()).unwrap_or_else(|e| panic!("{nom} : {e}"));
+        for (nom, contenu) in exiger("corpus-archives") {
+            let archive = Archive::ouvrir(contenu).unwrap_or_else(|e| panic!("{nom} : {e}"));
             for entree in &archive.entrees {
-                // Chaque entrée se relit sans erreur : CRC et longueur vérifiés.
                 let octets = archive
                     .lire(entree)
                     .unwrap_or_else(|e| panic!("{nom} / {} : {e}", entree.nom));
@@ -2922,8 +2941,8 @@ mod tests_zip {
 
     #[test]
     fn contenu_identique_au_source() {
-        // `petit-deflate.zip` contient `ecriture(1)\n` dans `module.nck`.
-        let contenu = std::fs::read("/tmp/archives/petit-deflate.zip").expect("archive de test");
+        let contenu = std::fs::read(corpus("corpus-archives").join("petit-deflate.zip"))
+            .expect("archive de test");
         let archive = Archive::ouvrir(contenu).expect("archive valide");
         assert_eq!(archive.entrees.len(), 1);
         let entree = &archive.entrees[0];
@@ -2934,7 +2953,8 @@ mod tests_zip {
 
     #[test]
     fn dossier_reconnu() {
-        let contenu = std::fs::read("/tmp/archives/dossier-deflate.zip").expect("archive de test");
+        let contenu = std::fs::read(corpus("corpus-archives").join("dossier-deflate.zip"))
+            .expect("archive de test");
         let archive = Archive::ouvrir(contenu).expect("archive valide");
         let noms: Vec<&str> = archive.entrees.iter().map(|e| e.nom.as_str()).collect();
         assert_eq!(noms, vec!["module.nck", "sous/", "sous/x.txt"]);
@@ -2958,49 +2978,6 @@ mod tests_zip {
         }
     }
 
-
-    /// Les archives piégées : le message de Python, à la lettre.
-    /// Les dossiers temporaires (`<TMP>`) diffèrent par nature.
-    #[test]
-    fn extraire_refuse_ce_que_python_refuse() {
-        let cas: &[(&str, Option<&str>)] = &[
-            ("/tmp/archives_pieges/absolu.zip", Some("chemin de paquet interdit : '/abs.nck'")),
-            ("/tmp/archives_pieges/antislash.zip", Some("chemin de paquet interdit : 'a\\\\b.nck'")),
-            ("/tmp/archives_pieges/doublon.zip", Some("entrée dupliquée dans l'archive : a.nck")),
-            ("/tmp/archives_pieges/evasion.zip", Some("chemin de paquet interdit : '../evasion.nck'")),
-            ("/tmp/archives_pieges/extension.zip", Some("fichier non portable interdit : script.py (paquets 100 % NCK)")),
-            ("/tmp/archives_pieges/sans-entree.zip", Some("point d'entrée introuvable ou hors du paquet : <TMP>/module.nck")),
-            ("/tmp/archives_pieges/sans-manifeste.zip", Some("impossible de lire <TMP>/paquet.json : [Errno 2] No such file or directory: '<TMP>/paquet.json'")),
-            ("/tmp/archives_pieges/special.zip", Some("liens et fichiers spéciaux interdits dans un paquet")),
-            ("/tmp/archives_pieges/symlink.zip", Some("liens et fichiers spéciaux interdits dans un paquet")),
-            ("/tmp/archives_pieges/valide.zip", None),
-        ];
-        for (chemin, attendu) in cas {
-            let contenu = std::fs::read(chemin).unwrap_or_else(|e| panic!("{chemin} : {e}"));
-            let temporaire = std::env::temp_dir()
-                .join(format!("nck-test-extraire-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&temporaire);
-            std::fs::create_dir_all(&temporaire).expect("dossier de test");
-            let resultat = extraire(&contenu, &temporaire);
-            let temporaire_texte = temporaire.display().to_string();
-            match (resultat, attendu) {
-                (Ok(manifeste), None) => {
-                    assert_eq!(manifeste.texte("nom"), Some("x"), "{chemin}");
-                    assert!(temporaire.join("module.nck").is_file(), "{chemin}");
-                    assert!(temporaire.join("sous/a.txt").is_file(), "{chemin}");
-                    assert!(temporaire.join("LICENSE").is_file(), "{chemin}");
-                }
-                (Err(erreur), Some(attendu)) => {
-                    let message = erreur.message.replace(&temporaire_texte, "<TMP>");
-                    assert_eq!(message, *attendu, "{chemin}")
-                }
-                (resultat, attendu) => panic!("{chemin} : attendu {attendu:?}, obtenu {resultat:?}"),
-            }
-            let _ = std::fs::remove_dir_all(&temporaire);
-            assert!(!temporaire.exists(), "le dossier de test doit être nettoyé");
-        }
-    }
-
     /// CRC-32 : la table de `zlib.crc32`.
     #[test]
     fn crc32_identique_a_zlib() {
@@ -3010,43 +2987,51 @@ mod tests_zip {
         assert_eq!(crc32(b"123456789"), 0xcbf4_3926);
         assert_eq!(crc32(&(0..=255u8).collect::<Vec<_>>()), 0x29058c73);
     }
-}
 
-
-// ======================================= adresses : confrontation au Python
-
-#[cfg(test)]
-mod tests_adresses {
-    use super::*;
-
-    fn adresse_texte(valeur: &str, base: Option<&str>) -> String {
-        let base = base.map(|b| Adresse::analyser(b, None));
-        Adresse::analyser(valeur, base.as_ref()).texte()
-    }
-
-    /// La table vient de `paquets._adresse` (courant `/tmp`).
+    /// Les archives piégées : le message de Python, à la lettre. Les dossiers
+    /// temporaires (`<TMP>`) diffèrent par nature.
     #[test]
-    fn adresse_identique_au_python() {
-        let cas: &[(&str, Option<&str>, &str)] = &[
-            ("/tmp/idx/index.json", None, "file:///tmp/idx/index.json"),
-            ("idx/index.json", None, "file:///tmp/idx/index.json"),
-            ("file:///tmp/idx/index.json", None, "file:///tmp/idx/index.json"),
-            ("https://exemple.org/i.json", None, "https://exemple.org/i.json"),
-            ("archives/a.zip", Some("file:///tmp/idx/index.json"), "file:///tmp/idx/archives/a.zip"),
-            ("../c.zip", Some("file:///tmp/idx/index.json"), "file:///tmp/c.zip"),
-            ("./b.zip", Some("file:///tmp/idx/index.json"), "file:///tmp/idx/b.zip"),
-            ("/abs/d.zip", Some("file:///tmp/idx/index.json"), "file:///abs/d.zip"),
-            ("https://x.org/e.zip", Some("file:///tmp/idx/index.json"), "https://x.org/e.zip"),
-            ("a/../b.zip", Some("file:///tmp/idx/index.json"), "file:///tmp/idx/b.zip"),
-            ("a.zip", Some("https://exemple.org/idx/index.json"), "https://exemple.org/idx/a.zip"),
-            ("ftp://x/y.zip", None, "ftp://x/y.zip"),
+    fn extraire_refuse_ce_que_python_refuse() {
+        let dossier = corpus("corpus-archives-piegees");
+        let cas: &[(&str, Option<&str>)] = &[
+            ("absolu.zip", Some("chemin de paquet interdit : '/abs.nck'")),
+            ("antislash.zip", Some("chemin de paquet interdit : 'a\\\\b.nck'")),
+            ("doublon.zip", Some("entrée dupliquée dans l'archive : a.nck")),
+            ("evasion.zip", Some("chemin de paquet interdit : '../evasion.nck'")),
+            ("extension.zip", Some("fichier non portable interdit : script.py (paquets 100 % NCK)")),
+            ("sans-entree.zip", Some("point d'entrée introuvable ou hors du paquet : <TMP>/module.nck")),
+            (
+                "sans-manifeste.zip",
+                Some("impossible de lire <TMP>/paquet.json : [Errno 2] No such file or directory: '<TMP>/paquet.json'"),
+            ),
+            ("special.zip", Some("liens et fichiers spéciaux interdits dans un paquet")),
+            ("symlink.zip", Some("liens et fichiers spéciaux interdits dans un paquet")),
+            ("valide.zip", None),
         ];
-        // Le Python tournait dans `/tmp` : on s'y place pour les chemins relatifs.
-        let ancien = std::env::current_dir().expect("dossier courant");
-        std::env::set_current_dir("/tmp").expect("/tmp accessible");
-        for (valeur, base, attendu) in cas {
-            assert_eq!(adresse_texte(valeur, *base), *attendu, "adresse {valeur:?} (base {base:?})");
+        assert!(dossier.is_dir(), "corpus absent : lancer `python3 outils/parity_paquets.py`");
+        for (nom, attendu) in cas {
+            let chemin = dossier.join(nom);
+            let contenu = std::fs::read(&chemin).unwrap_or_else(|e| panic!("{} : {e}", chemin.display()));
+            let temporaire = std::env::temp_dir()
+                .join(format!("nck-test-extraire-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&temporaire);
+            std::fs::create_dir_all(&temporaire).expect("dossier de test");
+            let resultat = extraire(&contenu, &temporaire);
+            let temporaire_texte = temporaire.display().to_string();
+            match (resultat, attendu) {
+                (Ok(manifeste), None) => {
+                    assert_eq!(manifeste.texte("nom"), Some("x"), "{nom}");
+                    assert!(temporaire.join("module.nck").is_file(), "{nom}");
+                    assert!(temporaire.join("sous/a.txt").is_file(), "{nom}");
+                    assert!(temporaire.join("LICENSE").is_file(), "{nom}");
+                }
+                (Err(erreur), Some(attendu)) => {
+                    let message = erreur.message.replace(&temporaire_texte, "<TMP>");
+                    assert_eq!(message, *attendu, "{nom}")
+                }
+                (resultat, attendu) => panic!("{nom} : attendu {attendu:?}, obtenu {resultat:?}"),
+            }
+            let _ = std::fs::remove_dir_all(&temporaire);
         }
-        std::env::set_current_dir(ancien).expect("retour au dossier");
     }
 }

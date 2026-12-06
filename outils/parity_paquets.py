@@ -252,7 +252,7 @@ def jouer(racine, commande, dossier_relatif):
 def preparer_archives():
     """Fabrique les ZIP que le test Rust `tests_zip` décode (trois méthodes)."""
     import zipfile
-    dossier = "/tmp/archives"
+    dossier = os.path.join(MOTEUR, "target", "corpus-archives")
     shutil.rmtree(dossier, ignore_errors=True)
     os.makedirs(dossier, exist_ok=True)
     cas = {
@@ -275,7 +275,7 @@ def preparer_archives_piegees():
     """Les archives que le test Rust `extraire_refuse_ce_que_python_refuse`
     soumet : valide, symlink, évasions, doublon, extension, sans manifeste."""
     import zipfile
-    dossier = "/tmp/archives_pieges"
+    dossier = os.path.join(MOTEUR, "target", "corpus-archives-piegees")
     shutil.rmtree(dossier, ignore_errors=True)
     os.makedirs(dossier, exist_ok=True)
     manifeste = json.dumps({"nom": "x", "version": "1.0.0", "point_entree": "module.nck",
@@ -347,7 +347,7 @@ def parite(verbeux):
                             print(f"  {flux} Python : {python[indice]!r}")
                             print(f"  {flux} Rust   : {rust[indice]!r}")
     # Le corpus ZIP feed aussi les tests unitaires Rust : on les lance ici,
-    # pour que `cargo test` ne dépende pas d'un `/tmp/archives` périmé.
+    # pour que `cargo test` ne dépende pas d'un corpus périmé ou absent.
     environnement = dict(os.environ)
     environnement["PATH"] = "/tmp/rusttc/rust/bin:" + environnement.get("PATH", "")
     environnement["CARGO_HOME"] = "/tmp/cargo-home"
