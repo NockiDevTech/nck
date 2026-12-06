@@ -15,7 +15,7 @@ use std::process::{Command, Stdio};
 
 #[path = "cas_cli/attendus.rs"]
 mod attendus;
-use attendus::Cas;
+use attendus::{Cas, CAS};
 
 /// Les valeurs qui dépendent de la machine, remplacées par un gabarit — même
 /// règle que [`outils/parity_cli.py`] (fonction `normaliser`).
@@ -80,7 +80,7 @@ fn parite_cli() {
         .canonicalize()
         .expect("racine du dépôt");
     let mut ecarte = Vec::new();
-    for cas in Cas::TOUS {
+    for cas in CAS.iter() {
         let (stdout, stderr, code) = jouer(cas, &dossier);
         if normaliser(&stdout) != normaliser(cas.stdout) {
             ecarte.push(format!(
@@ -109,8 +109,8 @@ fn parite_cli() {
         ecarte.is_empty(),
         "{} écart(s) sur {} cas :\n{}",
         ecarte.len(),
-        Cas::TOUS.len(),
+        CAS.len(),
         ecarte.join("\n")
     );
-    eprintln!("PARITÉ CLI OK {}/{}", Cas::TOUS.len(), Cas::TOUS.len());
+    eprintln!("PARITÉ CLI OK {}/{}", CAS.len(), CAS.len());
 }

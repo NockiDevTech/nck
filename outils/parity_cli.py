@@ -18,9 +18,8 @@ Un quatrième point est épinglé par le script plutôt que normalisé : l'aide
 d'`argparse` se replie à la largeur du terminal, donc `COLUMNS=80` est imposé
 des deux côtés (le natif imprime un texte figé à 80 colonnes).
 
-Les commandes dont le module d'origine n'est pas encore porté — `init`,
-`installer`, `desinstaller`, `paquets` (P5, `paquets.py`) et `serveur` (P6,
-`serveur.py`) — sont écartées de l'action, **pas** de l'analyse d'arguments :
+La commande dont le module d'origine n'est pas encore porté — `serveur` (P6,
+`serveur.py`) — est écartée de l'action, **pas** de l'analyse d'arguments :
 leurs messages d'`argparse` sont bien comparés. Voir [`NON_PORTÉES`].
 
 Usage :
@@ -57,10 +56,6 @@ COLONNES = "80"
 #: Commandes dont l'action appartient à un paquet non porté. Leur **analyse**
 #: d'arguments est comparée ; leur exécution est écartée, avec son motif.
 NON_PORTÉES = {
-    "init": "paquet P5 (nck/paquets.py)",
-    "installer": "paquet P5 (nck/paquets.py)",
-    "desinstaller": "paquet P5 (nck/paquets.py)",
-    "paquets": "paquet P5 (nck/paquets.py)",
     "serveur": "paquet P6 (nck/serveur.py)",
 }
 

@@ -428,19 +428,38 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
   et le flux documenté passe par `--index` : aucune régression utile. Si le
   HTTPS redevient nécessaire, deux voies — déléguer à `curl`, ou attendre une
   dépendance : à décider au moment de basculer la distribution sur le binaire.
-- **État — en cours** (même branche que P3/P4) :
-  - tranche A : le `Chargeur` (`src/modules.rs`) — déplacement pur, parité
-    d'exécution inchangée ;
-  - tranche B : `src/paquets.rs` socle — `nom_valide`, `version_valid`,
-    `accepte`, avec **180 couples** (version × contrainte) confrontés au Python
-    en trois états (vrai / faux / **erreur**). Trois bugs **latents depuis P3**
-    corrigés : `nom_valide` refusait les morceaux d'une lettre (`a-b`), les
-    zéros initiaux passaient (`01.2.3`), et `~1` mesurait la longueur de la
-    contrainte **après** l'avoir complétée (`1.2.3` refusée) ;
-  - reste : JSON (lecture + écriture fidèle à `json.dumps(indent=2)`),
-    `valider_manifeste`, `chemin_sur`, `projet`, `initialiser`, `entree_paquet`,
-    `lister`, SHA-256, archive ZIP (annuaire central + DEFLATE), installation,
-    verrou, puis le câblage de `cli.rs` et `outils/parity_paquets.py`.
+- **État — P5 terminé** (même branche que P3/P4), en huit tranches :
+  - **A** : le `Chargeur` quitte l'interpréteur pour `src/modules.rs` —
+    déplacement pur, parité d'exécution inchangée ;
+  - **B** : `nom_valide`, `version_valid`, `accepte` — **180 couples**
+    (version × contrainte) confrontés au Python en trois états (vrai / faux /
+    **erreur**). Trois bugs **latents depuis P3** corrigés : `nom_valide`
+    refusait les morceaux d'une lettre (`a-b`), les zéros initiaux passaient
+    (`01.2.3`), et `~1` mesurait la longueur de la contrainte **après**
+    l'avoir complétée (`1.2.3` refusée) ;
+  - **C** : JSON — lecture (messages d'erreur au format `json` de Python) et
+    écriture fidèle à `json.dumps(ensure_ascii=False, indent=2)`, ordre des
+    clés d'insertion compris ;
+  - **D** : `lire_json`, `chemin_sur` (51 chemins), `valider_manifeste`
+    (12 manifestes), `projet`, `initialiser`, `entree_paquet`, `lister` — et
+    `repr_py` corrigé : il n'échappait pas les caractères non imprimables ;
+  - **E** : le résolveur de modules branche `entree_paquet` (`importer
+    "maths-plus"` charge `nck_modules/maths-plus`, module nommé
+    `maths_plus`) ; `init` et `paquets` sortent du « pas encore porté » ;
+  - **F** : SHA-256 (vecteurs FIPS + `hashlib`), CRC-32, et lecture ZIP avec
+    **DEFLATE complet** (blocs stockés, Huffman fixe et dynamique) ;
+  - **G** : `extraire` — chemins, doublons, liens, extensions, limites, puis
+    manifeste et point d'entrée. Deux bugs trouvés par les archives piégées :
+    `external_attr` lu sans son décalage de 16 bits (**les symlinks
+    passaient**) et messages d'`OSError` sans la forme Python ;
+  - **H** : `_adresse`/`urljoin`, `Registre`, `_resoudre` (retour sur trace,
+    verrou d'abord, **index consulté paresseusement**), `_enregistrer`
+    (installation atomique), `installer`/`desinstaller` dans la CLI.
+- **Preuves P5** : `cargo test` **165 tests**, zéro avertissement ;
+  `outils/parity_paquets.py` **36/36** (deux projets identiques installent le
+  même verrou au bit près, résolution transitive et élagage compris) ;
+  `parity_cli.py` **82/82** (plus aucune commande écartée sauf `serveur`) ;
+  exécution **24/24**.
 
 ### P6 — Serveur d'analyse / LSP (`nck/analyse.py` ~18,9 Ko + `nck/serveur.py` ~3,2 Ko)
 

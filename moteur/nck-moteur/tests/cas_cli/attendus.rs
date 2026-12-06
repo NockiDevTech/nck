@@ -5,13 +5,7 @@
 //! dépendent de la machine (chemin de l'installation, lignes de `info`)
 //! sont déjà remplacées par leur gabarit, comme dans `parity_cli.py`.
 
-impl Cas {
-    /// Le corpus complet.
-    pub const TOUS: &'static [Cas] = CAS;
-}
-
 /// Un cas de la ligne de commande.
-#[derive(Debug)]
 pub struct Cas {
     pub nom: &'static str,
     pub argv: &'static [&'static str],
@@ -251,6 +245,18 @@ nck: error: unrecognized arguments: b
         code: 2,
     },
     Cas {
+        nom: r#"paquets-trop-arguments"#,
+        argv: &[r#"paquets"#, r#"extra"#],
+        entree: r#""#,
+        stdout: r#""#,
+        stderr: r#"usage: nck [-h] [--version]
+           {executer,verifier,repl,serveur,info,init,installer,desinstaller,paquets}
+           ...
+nck: error: unrecognized arguments: extra
+"#,
+        code: 2,
+    },
+    Cas {
         nom: r#"executer-option-inconnue"#,
         argv: &[r#"executer"#, r#"--inconnu"#],
         entree: r#""#,
@@ -303,6 +309,48 @@ nck: error: unrecognized arguments: extra
            {executer,verifier,repl,serveur,info,init,installer,desinstaller,paquets}
            ...
 nck: error: unrecognized arguments: extra
+"#,
+        code: 2,
+    },
+    Cas {
+        nom: r#"init-argument-en-trop"#,
+        argv: &[r#"init"#, r#"extra"#],
+        entree: r#""#,
+        stdout: r#""#,
+        stderr: r#"usage: nck [-h] [--version]
+           {executer,verifier,repl,serveur,info,init,installer,desinstaller,paquets}
+           ...
+nck: error: unrecognized arguments: extra
+"#,
+        code: 2,
+    },
+    Cas {
+        nom: r#"init-nom-sans-valeur"#,
+        argv: &[r#"init"#, r#"--nom"#],
+        entree: r#""#,
+        stdout: r#""#,
+        stderr: r#"usage: nck init [-h] [--nom NOM]
+nck init: error: argument --nom: expected one argument
+"#,
+        code: 2,
+    },
+    Cas {
+        nom: r#"installer-index-sans-valeur"#,
+        argv: &[r#"installer"#, r#"--index"#],
+        entree: r#""#,
+        stdout: r#""#,
+        stderr: r#"usage: nck installer [-h] [--index INDEX] [paquet]
+nck installer: error: argument --index: expected one argument
+"#,
+        code: 2,
+    },
+    Cas {
+        nom: r#"desinstaller-sans-paquet"#,
+        argv: &[r#"desinstaller"#],
+        entree: r#""#,
+        stdout: r#""#,
+        stderr: r#"usage: nck desinstaller [-h] [--index INDEX] paquet
+nck desinstaller: error: the following arguments are required: paquet
 "#,
         code: 2,
     },
@@ -493,6 +541,24 @@ nck executer: error: the following arguments are required: fichier, arguments
         entree: r#""#,
         stdout: r#""#,
         stderr: r#"Erreur : fichier introuvable : erreurs.nck
+"#,
+        code: 2,
+    },
+    Cas {
+        nom: r#"executer-essai"#,
+        argv: &[r#"essai.nck"#],
+        entree: r#""#,
+        stdout: r#""#,
+        stderr: r#"Erreur : fichier introuvable : essai.nck
+"#,
+        code: 2,
+    },
+    Cas {
+        nom: r#"verifier-essai"#,
+        argv: &[r#"verifier"#, r#"essai.nck"#],
+        entree: r#""#,
+        stdout: r#""#,
+        stderr: r#"Erreur : fichier introuvable : essai.nck
 "#,
         code: 2,
     },
