@@ -20,11 +20,15 @@ fn main() {
         std::panic::set_hook(Box::new(|_| {}));
     }
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let code = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        nck_moteur::cli::principal(&args)
-    })) {
-        Ok(code) => code,
-        Err(_) => nck_moteur::cli::erreur_interne("panique"),
+    // Le moteur tourne dans un fil à grande pile : la récursion NCK jusqu'à
+    // `LIMITE_RECURSION` ne doit pas déborder la pile principale (`pile.rs`).
+    let code = match nck_moteur::pile::avec_grande_pile(move || {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            nck_moteur::cli::principal(&args)
+        }))
+    }) {
+        Ok(Ok(code)) => code,
+        Ok(Err(_)) | Err(_) => nck_moteur::cli::erreur_interne("panique"),
     };
     std::process::exit(code);
 }

@@ -1251,10 +1251,12 @@ fn instruction_contient_retour(instr: &Instr) -> bool {
 /// fonction — les boucles et `si` doivent alors empiler une portée par tour.
 fn expr_contient_fonction(e: &Expr) -> bool {
     match e {
-        Expr::FonctionAnonyme(fa) => {
-            fa.expression.as_ref().map(|x| expr_contient_fonction(x)).unwrap_or(false)
-                || fa.corps.as_ref().map(|b| contient_retour(b)).unwrap_or(false)
-        }
+        // Python (`_cree_fermeture`) : la **présence** d'une fonction suffit —
+        // elle peut capturer les variables de l'itération. Ici on testait le
+        // contenu du corps : `pour i dans 1..4: ajouter(fs, fonction(): i)`
+        // ne créait donc pas de portée par tour, et toutes les fermetures
+        // partageaient le même `i` (3, 3, 3 au lieu de 1, 2, 3).
+        Expr::FonctionAnonyme(_) => true,
         Expr::Appel(a) => {
             expr_contient_fonction(&a.cible)
                 || a.arguments.iter().any(|x| expr_contient_fonction(x))

@@ -42,6 +42,7 @@ pub mod modules;
 pub mod natifs;
 pub mod paquets;
 pub mod parseur;
+pub mod pile;
 pub mod serveur;
 pub mod types_nck;
 pub mod verificateur;

@@ -20,7 +20,10 @@ const EXTENSION: &str = ".nck";
 
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    match executer(&arguments) {
+    // Grande pile : la récursion NCK va jusqu'à `LIMITE_RECURSION` (`pile.rs`).
+    let resultat = nck_moteur::pile::avec_grande_pile(move || executer(&arguments))
+        .expect("fil du moteur");
+    match resultat {
         Ok(code) => std::process::exit(code),
         Err(_) => std::process::exit(2),
     }

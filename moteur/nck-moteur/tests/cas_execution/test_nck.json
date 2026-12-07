@@ -1,0 +1,1879 @@
+{
+ "cas": [
+  {
+   "nom": "test_ecrire_et_types_de_base",
+   "fichier": "<test>",
+   "source": "ecrire(1, 2.5, \"a\", vrai, faux, nul, [1, \"x\"])",
+   "arguments": [],
+   "entree": "",
+   "stdout": "1 2.5 a vrai faux nul [1, \"x\"]\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_arithmetique",
+   "fichier": "<test>",
+   "source": "ecrire(1 + 2 * 3, 7 % 3, 7 / 2, -(2 + 3), 2 - 5)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "7 1 3.5 -5 -3\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_priorites_logiques",
+   "fichier": "<test>",
+   "source": "ecrire(vrai ou faux et faux, non vrai ou vrai, 1 < 2 et 2 < 3)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "vrai vrai vrai\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_textes",
+   "fichier": "<test>",
+   "source": "ecrire(\"a\" + \"b\", \"ab\" * 2, \"héllo\"[1], longueur(\"abc\"))",
+   "arguments": [],
+   "entree": "",
+   "stdout": "ab abab é 3\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_variables_et_inference",
+   "fichier": "<test>",
+   "source": "variable x = 5\nx = x + 1\nx += 2\nx *= 2\necrire(x)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "16\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_variable_sans_valeur",
+   "fichier": "<test>",
+   "source": "variable x: entier\nx = 3\necrire(x)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "3\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_variable_utilisee_avant_init",
+   "fichier": "<test>",
+   "source": "variable x: entier\necrire(x)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'x' est utilisée avant d'avoir reçu une valeur",
+    "ligne": 2,
+    "colonne": 8
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_constante_non_modifiable",
+   "fichier": "<test>",
+   "source": "constante C = 1\nC = 2",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'C' est une constante : impossible de la modifier",
+    "ligne": 2,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_si_forme_courte_et_longue",
+   "fichier": "<test>",
+   "source": "\nvariable n = 20\nsi (n > 20): ecrire(\"grand\")\nsinon: ecrire(\"petit\")\nsi (n == 20):\n    ecrire(\"egal\")\nsinon si (n == 21):\n    ecrire(\"21\")\nsinon:\n    ecrire(\"autre\")\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "petit\negal\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_si_sans_parentheses",
+   "fichier": "<test>",
+   "source": "si 1 < 2: ecrire(\"ok\")",
+   "arguments": [],
+   "entree": "",
+   "stdout": "ok\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_boucles",
+   "fichier": "<test>",
+   "source": "\nvariable s = 0\npour i dans intervalle(10):\n    si (i == 3): continuer\n    si (i == 6): arreter\n    s += i\nfin\nvariable k = 0\ntantque (k < 3): k += 1\necrire(s, k)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "12 3\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_pour_sur_entier_et_texte",
+   "fichier": "<test>",
+   "source": "pour i dans 3: ecrire(i)\npour c dans \"ab\": ecrire(c)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "0\n1\n2\na\nb\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_arreter_hors_boucle",
+   "fichier": "<test>",
+   "source": "arreter",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'arreter' en dehors d'une boucle",
+    "ligne": 1,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_fonctions_et_recursion",
+   "fichier": "<test>",
+   "source": "\nfonction fact(n: entier) -> entier:\n    si (n <= 1): retourner 1\n    retourner n * fact(n - 1)\nfin\necrire(fact(10))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "3628800\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_fonction_declaree_apres_usage",
+   "fichier": "<test>",
+   "source": "ecrire(double(4))\nfonction double(x: entier) -> entier: retourner x * 2",
+   "arguments": [],
+   "entree": "",
+   "stdout": "8\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_fonction_valeur_et_fermeture",
+   "fichier": "<test>",
+   "source": "\nfonction fabriquer(base: entier) -> fonction<entier, entier>:\n    fonction plus(x: entier) -> entier:\n        retourner base + x\n    fin\n    retourner plus\nfin\nvariable plus10 = fabriquer(10)\necrire(plus10(5))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "15\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_fonction_retour_manquant",
+   "fichier": "<test>",
+   "source": "fonction f() -> entier:\n    ecrire(1)\nfin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "la fonction 'f' doit retourner un entier dans tous les cas (il manque un 'retourner' à la fin ?)",
+    "ligne": 1,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_fonction_mauvais_arguments_1",
+   "fichier": "<test>",
+   "source": "fonction f(a: texte): ecrire(a)\nf(1)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "argument 1 de 'f' : texte attendu, mais entier fourni",
+    "ligne": 2,
+    "colonne": 3
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_fonction_mauvais_arguments_2",
+   "fichier": "<test>",
+   "source": "fonction f(a: texte): ecrire(a)\nf()",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'f' attend 1 argument(s), mais 0 fourni(s)",
+    "ligne": 2,
+    "colonne": 2
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_portee_locale",
+   "fichier": "<test>",
+   "source": "\nvariable x = 1\nfonction f():\n    variable x = 2\n    ecrire(x)\nfin\nf()\necrire(x)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "2\n1\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_recursion_trop_profonde",
+   "fichier": "<test>",
+   "source": "fonction f(n: entier) -> entier: retourner f(n + 1)\nf(0)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurExecution",
+    "message": "récursion trop profonde dans 'f' (plus de 2000 appels imbriqués)",
+    "ligne": 1,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_erreur_affectation_type",
+   "fichier": "<test>",
+   "source": "variable age: entier = 25\nage = \"vingt\"",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "impossible d'affecter un texte à une cible de type entier",
+    "ligne": 2,
+    "colonne": 7
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_erreur_addition_texte_nombre",
+   "fichier": "<test>",
+   "source": "ecrire(1 + \"a\")",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "impossible d'additionner un entier et un texte : utilisez texte(...) pour convertir",
+    "ligne": 1,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_entier_vers_reel_ok",
+   "fichier": "<test>",
+   "source": "variable x: reel = 3\necrire(x)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "3\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_reel_vers_entier_interdit",
+   "fichier": "<test>",
+   "source": "variable x: entier = 3.5",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'x' est de type entier, mais reçoit un reel",
+    "ligne": 1,
+    "colonne": 22
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_condition_non_booleenne",
+   "fichier": "<test>",
+   "source": "si (1): ecrire(1)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "la condition de 'si' doit être un booleen, mais c'est un entier",
+    "ligne": 1,
+    "colonne": 5
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_liste_typee_1",
+   "fichier": "<test>",
+   "source": "variable l: liste<entier> = []\najouter(l, \"a\")",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "impossible d'ajouter un texte dans une liste<entier>",
+    "ligne": 2,
+    "colonne": 8
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_liste_typee_2",
+   "fichier": "<test>",
+   "source": "variable l: liste<entier> = [1, 2]\nl[0] = \"a\"",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "impossible d'affecter un texte à une cible de type entier",
+    "ligne": 2,
+    "colonne": 8
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_liste_typee_3",
+   "fichier": "<test>",
+   "source": "variable l: liste<entier> = []\najouter(l, 1)\nl[0] = 5\necrire(l, l[0], longueur(l))",
+   "arguments": [],
+   "entree": "",
+   "stdout": "[5] 5 1\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_type_inconnu_suggestion",
+   "fichier": "<test>",
+   "source": "variable x: int = 1",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "type inconnu 'int' (vouliez-vous dire 'entier' ?)",
+    "ligne": 1,
+    "colonne": 13
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_quelconque_verifie_a_execution_1",
+   "fichier": "<test>",
+   "source": "variable q: quelconque = \"a\"\nvariable n: entier = q",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurExecution",
+    "message": "variable 'n' : entier attendu, mais texte reçu (a)",
+    "ligne": 2,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_quelconque_verifie_a_execution_2",
+   "fichier": "<test>",
+   "source": "variable q: quelconque = 1\nq = \"a\"\necrire(q)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "a\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_redeclaration_interdite",
+   "fichier": "<test>",
+   "source": "variable x = 1\nvariable x = 2",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'x' est déjà déclaré dans cette portée",
+    "ligne": 2,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_expression_sans_effet",
+   "fichier": "<test>",
+   "source": "1 + 2",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "cette expression de type entier n'a aucun effet (oubli d'une affectation ou d'un appel ?)",
+    "ligne": 1,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_code_inatteignable",
+   "fichier": "<test>",
+   "source": "fonction f() -> entier:\n    retourner 1\n    ecrire(2)\nfin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "code inatteignable : l'instruction précédente quitte toujours le bloc",
+    "ligne": 3,
+    "colonne": 5
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_division_par_zero",
+   "fichier": "<test>",
+   "source": "ecrire(1 / 0)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurExecution",
+    "message": "division par zéro",
+    "ligne": 1,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_index_hors_limites",
+   "fichier": "<test>",
+   "source": "variable l = [1]\necrire(l[3])",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurExecution",
+    "message": "index 3 hors limites (la liste a 1 élément(s))",
+    "ligne": 2,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_position_erreur",
+   "fichier": "<test>",
+   "source": "variable a = 1\n\nvariable b: texte = a",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'b' est de type texte, mais reçoit un entier",
+    "ligne": 3,
+    "colonne": 21
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_erreurs_syntaxe_1",
+   "fichier": "<test>",
+   "source": "si (vrai):\n    ecrire(1)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurSyntaxe",
+    "message": "'fin' attendu pour fermer le bloc commencé ligne 1",
+    "ligne": 3,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_erreurs_syntaxe_3",
+   "fichier": "<test>",
+   "source": "variable = 3",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurSyntaxe",
+    "message": "nom de variable attendu, mais '=' trouvé",
+    "ligne": 1,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_erreurs_syntaxe_4",
+   "fichier": "<test>",
+   "source": "fin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurSyntaxe",
+    "message": "'fin' inattendu : aucun bloc n'est ouvert ici",
+    "ligne": 1,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_commentaires_et_points_virgules",
+   "fichier": "<test>",
+   "source": "# a\n// b\n/* c\n d */ variable x = 1; x += 1 ; ecrire(x)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "2\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_expressions_multilignes",
+   "fichier": "<test>",
+   "source": "variable l = [\n  1,\n  2,\n]\necrire(somme(\n  l\n))",
+   "arguments": [],
+   "entree": "",
+   "stdout": "3\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_natifs_divers",
+   "fichier": "<test>",
+   "source": "\necrire(texte(12), entier(\"7\"), reel(\"2.5\"), entier(3.9), booleen(\"vrai\"))\necrire(majuscule(\"ab\"), minuscule(\"AB\"), decouper(\"a,b\", \",\"), joindre([\"a\", \"b\"], \"-\"))\necrire(trier([3, 1, 2]), inverser([1, 2]), minimum(3, 1), maximum([4, 9]), absolu(-2), racine(16))\necrire(contient([1, 2], 2), position(\"abc\", \"c\"), tranche([1, 2, 3], 1), remplacer(\"aa\", \"a\", \"b\"))\necrire(puissance(2, 10), arrondir(2.567, 2), division_entiere(7, 2), plancher(2.7), plafond(2.1))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "12 7 2.5 3 vrai\nAB ab [\"a\", \"b\"] a-b\n[1, 2, 3] [2, 1] 1 9 2 4.0\nvrai 2 [2, 3] bb\n1024 2.57 3 2 3\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_natif_mauvais_type",
+   "fichier": "<test>",
+   "source": "majuscule(1)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "argument 1 de 'majuscule' : texte attendu, mais entier fourni",
+    "ligne": 1,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_natif_masquable",
+   "fichier": "<test>",
+   "source": "fonction f(valeurs: liste<entier>) -> entier: retourner longueur(valeurs)\necrire(f([1, 2]), valeurs({1: 2}))",
+   "arguments": [],
+   "entree": "",
+   "stdout": "2 [2]\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_classe_erreurs_compilation",
+   "fichier": "<test>",
+   "source": "fonction f(a: entier): ecrire(a)\nf(a = 1)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "les arguments nommés ('nom = valeur') ne sont possibles que pour créer un objet (ex : Personne(nom = \"Awa\"))",
+    "ligne": 2,
+    "colonne": 7
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_classe_validation_execution",
+   "fichier": "<test>",
+   "source": "\nclasse Compte:\n    solde: entier\n    fonction valider():\n        verifier(soi.solde >= 0, \"solde négatif\")\n    fin\nfin\nCompte(-1)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurExecution",
+    "message": "solde négatif",
+    "ligne": 5,
+    "colonne": 17
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_heritage",
+   "fichier": "<test>",
+   "source": "classe E herite X:\n    a: entier\nfin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "classe parente 'X' inconnue (elle doit être déclarée avant 'E')",
+    "ligne": 1,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_methode_comme_valeur_et_texte_personnalise",
+   "fichier": "<test>",
+   "source": "\nclasse Point:\n    x: entier\n    y: entier\n    fonction texte() -> texte: retourner \"(\" + texte(soi.x) + \", \" + texte(soi.y) + \")\"\n    fonction norme2() -> entier: retourner soi.x * soi.x + soi.y * soi.y\nfin\nvariable p = Point(3, 4)\nvariable f = p.norme2\necrire(p, f())\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "(3, 4) 25\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_essayer_attraper_enfin",
+   "fichier": "<test>",
+   "source": "\nessayer:\n    ecrire(1)\n    si (vrai): lever \"boum\"\n    ecrire(2)\nattraper e:\n    ecrire(\"attrapé :\", e.message)\nenfin:\n    ecrire(\"fin\")\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "1\nattrapé : boum\nfin\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_erreur_execution_attrapable",
+   "fichier": "<test>",
+   "source": "essayer:\n    ecrire(1 / 0)\nattraper e:\n    ecrire(e.message)\nfin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "division par zéro\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_classe_erreur_personnalisee_et_filtrage",
+   "fichier": "<test>",
+   "source": "\nclasse ErreurSolde herite Erreur:\n    manque: entier\nfin\nessayer:\n    lever ErreurSolde(\"insuffisant\", 5)\nattraper ErreurSolde e:\n    ecrire(e.message, e.manque, texte(e))\nattraper e:\n    ecrire(\"autre\")\nfin\nessayer:\n    lever \"simple\"\nattraper ErreurSolde e:\n    ecrire(\"non\")\nattraper e:\n    ecrire(\"générique :\", e.message)\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "insuffisant 5 ErreurSolde : insuffisant\ngénérique : simple\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_erreur_non_attrapee_et_propagation_1",
+   "fichier": "<test>",
+   "source": "fonction f(): lever \"boum\"\nf()",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurExecution",
+    "message": "erreur non attrapée : boum",
+    "ligne": 1,
+    "colonne": 15
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_erreur_non_attrapee_et_propagation_2",
+   "fichier": "<test>",
+   "source": "essayer:\n    lever \"x\"\nattraper e:\n    lever e\nfin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurExecution",
+    "message": "erreur non attrapée : x",
+    "ligne": 4,
+    "colonne": 5
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_retourner_et_arreter_dans_essayer",
+   "fichier": "<test>",
+   "source": "\nfonction f() -> entier:\n    essayer:\n        retourner 1\n    enfin:\n        ecrire(\"enfin\")\n    fin\nfin\necrire(f())\npour i dans 10:\n    essayer:\n        si (i == 2): arreter\n    attraper e:\n        ecrire(\"non\")\n    fin\n    ecrire(i)\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "enfin\n1\n0\n1\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_erreurs_statiques_gestion_erreurs_1",
+   "fichier": "<test>",
+   "source": "lever 3",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'lever' attend un texte ou une erreur (classe héritant de Erreur), mais entier fourni",
+    "ligne": 1,
+    "colonne": 7
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_erreurs_statiques_gestion_erreurs_2",
+   "fichier": "<test>",
+   "source": "essayer:\n    ecrire(1)\nattraper entier e:\n    ecrire(2)\nfin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'attraper' attend une classe d'erreur (héritant de Erreur), mais entier fourni",
+    "ligne": 3,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_erreurs_statiques_gestion_erreurs_3",
+   "fichier": "<test>",
+   "source": "essayer:\n    ecrire(1)\nfin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurSyntaxe",
+    "message": "un bloc 'essayer' doit avoir au moins un 'attraper' ou un 'enfin'",
+    "ligne": 1,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_erreurs_statiques_gestion_erreurs_4",
+   "fichier": "<test>",
+   "source": "fonction f() -> entier:\n    essayer:\n        retourner 1\n    attraper e:\n        ecrire(e.message)\n    fin\nfin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "la fonction 'f' doit retourner un entier dans tous les cas (il manque un 'retourner' à la fin ?)",
+    "ligne": 1,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_dico_base",
+   "fichier": "<test>",
+   "source": "\nvariable d: dico<texte, entier> = {\"a\": 1, \"b\": 2}\nd[\"c\"] = 3\nd[\"a\"] += 10\necrire(d, d[\"a\"], longueur(d), contient(d, \"b\"), contient(d, \"z\"))\necrire(cles(d), valeurs(d), obtenir(d, \"z\", 0), retirer(d, \"b\"), d)\npour k dans d: ecrire(k)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "{\"a\": 11, \"b\": 2, \"c\": 3} 11 3 vrai faux\n[\"a\", \"b\", \"c\"] [11, 2, 3] 0 2 {\"a\": 11, \"c\": 3}\na\nc\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_dico_inference_et_vide_1",
+   "fichier": "<test>",
+   "source": "variable d = {1: \"x\"}\nd[2] = \"y\"\necrire(d, type_de(d))",
+   "arguments": [],
+   "entree": "",
+   "stdout": "{1: \"x\", 2: \"y\"} dico\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_dico_inference_et_vide_2",
+   "fichier": "<test>",
+   "source": "variable d = {}\nd[\"a\"] = 1\necrire(d)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "{\"a\": 1}\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_dico_inference_et_vide_3",
+   "fichier": "<test>",
+   "source": "variable d: dico<texte, liste<entier>> = {}\nd[\"a\"] = []\najouter(d[\"a\"], 1)\necrire(d)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "{\"a\": [1]}\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_dico_erreurs_types_1",
+   "fichier": "<test>",
+   "source": "variable d: dico<texte, entier> = {\"a\": 1}\necrire(d[3])",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "la clé doit être un texte, mais c'est un entier",
+    "ligne": 2,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_dico_erreurs_types_2",
+   "fichier": "<test>",
+   "source": "variable d: dico<texte, entier> = {\"a\": 1}\nd[\"x\"] = \"vingt\"",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "impossible d'affecter un texte à une cible de type entier",
+    "ligne": 2,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_dico_erreurs_types_3",
+   "fichier": "<test>",
+   "source": "variable d = {[1]: 2}",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "une clé de dictionnaire doit être un texte, un entier ou un booleen, pas un liste<entier>",
+    "ligne": 1,
+    "colonne": 15
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_dico_erreurs_types_4",
+   "fichier": "<test>",
+   "source": "variable d: dico<texte, entier> = {\"a\": \"b\"}",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'d' est de type dico<texte, entier>, mais reçoit un dico<texte, texte>",
+    "ligne": 1,
+    "colonne": 35
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_dico_erreurs_types_5",
+   "fichier": "<test>",
+   "source": "variable d: dict<texte, entier> = {}",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "type inconnu 'dict' (vouliez-vous dire 'dico' ?)",
+    "ligne": 1,
+    "colonne": 13
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_dico_erreurs_types_6",
+   "fichier": "<test>",
+   "source": "ecrire(cles(3))",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'cles' attend un dico, mais entier fourni",
+    "ligne": 1,
+    "colonne": 12
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_dico_erreurs_execution_1",
+   "fichier": "<test>",
+   "source": "variable d: dico<texte, entier> = {\"a\": 1}\necrire(d[\"zoe\"])",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurExecution",
+    "message": "clé \"zoe\" introuvable dans le dictionnaire",
+    "ligne": 2,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_dico_erreurs_execution_2",
+   "fichier": "<test>",
+   "source": "variable d: dico<texte, entier> = {\"a\": 1}\nd[\"zoe\"] += 1",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurExecution",
+    "message": "clé \"zoe\" introuvable dans le dictionnaire",
+    "ligne": 2,
+    "colonne": 3
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_dico_erreurs_execution_3",
+   "fichier": "<test>",
+   "source": "variable d: dico<texte, entier> = {\"a\": 1}\nessayer:\n    ecrire(d[\"z\"])\nattraper e:\n    ecrire(e.message)\nfin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "clé \"z\" introuvable dans le dictionnaire\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_json",
+   "fichier": "<test>",
+   "source": "\nclasse P:\n    nom: texte\n    tags: liste<texte>\nfin\nvariable j = vers_json([P(\"a\", [\"x\"]), {\"k\": 1.5}, nul, vrai])\necrire(j)\nvariable d = depuis_json(j)\necrire(d[0][\"nom\"], d[1][\"k\"], d[2], longueur(d))\nessayer:\n    depuis_json(\"{oups\")\nattraper e:\n    ecrire(contient(e.message, \"JSON invalide\"))\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "[{\"nom\": \"a\", \"tags\": [\"x\"]}, {\"k\": 1.5}, null, true]\na 1.5 nul 4\nvrai\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_dates_et_texte",
+   "fichier": "<test>",
+   "source": "\nvariable t = creer_date(2026, 12, 25, 10, 30)\nvariable d = date(t)\necrire(d[\"annee\"], d[\"mois\"], d[\"jour\"], d[\"heure\"], d[\"minute\"], formater_date(\"JJ/MM/AAAA hh:mm\", t))\necrire(formater(\"{} a {} ans\", \"Awa\", 20), formater(\"{1}-{0}\", \"a\", \"b\"))\necrire(est_nombre(\"3,5\"), est_entier(\"-4\"), est_entier(\"4.0\"), remplir_gauche(\"7\", 3, \"0\"), remplir_droite(\"ab\", 4, \".\") + \"|\")\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "2026 12 25 10 30 25/12/2026 10:30\nAwa a 20 ans b-a\nvrai vrai faux 007 ab..|\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_quelconque_indexable_par_texte",
+   "fichier": "<test>",
+   "source": "variable d: quelconque = {\"a\": [1, 2]}\necrire(d[\"a\"][1])",
+   "arguments": [],
+   "entree": "",
+   "stdout": "2\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_texte_formate_1",
+   "fichier": "<test>",
+   "source": "ecrire(f\"a {x} b\")",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "variable 'x' inconnue",
+    "ligne": 1,
+    "colonne": 13
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_texte_formate_3",
+   "fichier": "<test>",
+   "source": "ecrire(f\"{ecrire(1)}\")",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "cette expression ne produit aucune valeur (type 'rien')",
+    "ligne": 1,
+    "colonne": 17
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_texte_formate_4",
+   "fichier": "<test>",
+   "source": "variable n = \"Awa\"\necrire(f\"Bonjour {n}, {1 + 2} {{ok}} {majuscule(n)[0]} {[1, 2]}\")",
+   "arguments": [],
+   "entree": "",
+   "stdout": "Bonjour Awa, 3 {ok} A [1, 2]\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_parametres_par_defaut_1",
+   "fichier": "<test>",
+   "source": "fonction f(a: entier = 1, b: entier): retourner",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurSyntaxe",
+    "message": "le paramètre 'b' doit avoir une valeur par défaut car il suit un paramètre qui en a une",
+    "ligne": 1,
+    "colonne": 27
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_parametres_par_defaut_2",
+   "fichier": "<test>",
+   "source": "fonction f(a: entier, b: entier = \"x\"): retourner",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "la valeur par défaut du paramètre 'b' doit être un entier, mais c'est un texte",
+    "ligne": 1,
+    "colonne": 35
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_parametres_par_defaut_3",
+   "fichier": "<test>",
+   "source": "fonction f(a: entier, b: entier = 2): retourner\nf()",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'f' attend entre 1 et 2 argument(s), mais 0 fourni(s)",
+    "ligne": 2,
+    "colonne": 2
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_parametres_par_defaut_4",
+   "fichier": "<test>",
+   "source": "\nfonction f(a: entier, b: entier = 10, c: texte = \"x\") -> texte: retourner f\"{a + b}{c}\"\necrire(f(1), f(1, 2), f(1, 2, \"y\"))\nvariable g: fonction<entier, texte> = f\necrire(g(5))\nclasse K:\n    v: entier\n    fonction add(n: entier = 1) -> entier: retourner soi.v + n\nfin\necrire(K(1).add(), K(1).add(5))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "11x 3x 3y\n15x\n2 6\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_selon_1",
+   "fichier": "<test>",
+   "source": "selon (3):\n    cas \"a\": ecrire(1)\nfin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "ce 'cas' (texte) ne peut jamais correspondre à un entier",
+    "ligne": 2,
+    "colonne": 9
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_selon_2",
+   "fichier": "<test>",
+   "source": "fonction f(n: entier) -> entier:\n    selon (n):\n        cas 1: retourner 1\n    fin\nfin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "la fonction 'f' doit retourner un entier dans tous les cas (il manque un 'retourner' à la fin ?)",
+    "ligne": 1,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_selon_3",
+   "fichier": "<test>",
+   "source": "selon (3):\nfin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurSyntaxe",
+    "message": "un 'selon' doit avoir au moins un 'cas'",
+    "ligne": 1,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_selon_4",
+   "fichier": "<test>",
+   "source": "\nfonction nom(n: entier) -> texte:\n    selon (n):\n        cas 1: retourner \"un\"\n        cas 2, 3:\n            retourner \"deux-trois\"\n        sinon: retourner \"autre\"\n    fin\nfin\necrire(nom(1), nom(3), nom(9))\nvariable x = 2.5\nselon (x):\n    cas 1 + 1.5: ecrire(\"calculé\")\nfin\nselon (\"b\"):\n    cas \"a\": ecrire(\"non\")\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "un deux-trois autre\ncalculé\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_pour_deux_variables_1",
+   "fichier": "<test>",
+   "source": "pour i, i dans [1]: ecrire(i)",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "les deux variables de la boucle ont le même nom 'i'",
+    "ligne": 1,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_pour_deux_variables_2",
+   "fichier": "<test>",
+   "source": "pour k, v dans {\"x\": 1}:\n    variable n: entier = k\nfin",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'n' est de type entier, mais reçoit un texte",
+    "ligne": 2,
+    "colonne": 26
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_pour_deux_variables_3",
+   "fichier": "<test>",
+   "source": "\npour i, x dans [\"a\", \"b\"]: ecrire(i, x)\npour k, v dans {\"x\": 1}: ecrire(k, v)\npour i, c dans \"ab\": ecrire(i, c)\npour i, x dans [10, 20, 30]:\n    si (i == 1): arreter\n    ecrire(x)\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "0 a\n1 b\nx 1\n0 a\n1 b\n10\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_abstraite_non_instanciable",
+   "fichier": "<test>",
+   "source": "classe A:\n    abstraite fonction f() -> entier\nfin\nvariable a = A()\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'A' est abstraite : il manque l'implémentation de 'f'. Créez une classe enfant qui les implémente",
+    "ligne": 4,
+    "colonne": 15
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_prive_inaccessible",
+   "fichier": "<test>",
+   "source": "classe A:\n    _x: entier = 1\nfin\nvariable a = A()\necrire(a._x)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'_x' est privé (son nom commence par '_') : accessible seulement via 'soi._x' dans les méthodes de 'A'",
+    "ligne": 5,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_statique_et_constante",
+   "fichier": "<test>",
+   "source": "classe A:\n    fonction f() -> entier: retourner 1\nfin\necrire(A.f())\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'f' est un membre d'objet : il faut un objet 'A' pour y accéder (ou déclarez la méthode 'statique')",
+    "ligne": 4,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_parent_hors_heritage",
+   "fichier": "<test>",
+   "source": "classe A:\n    x: entier\n    fonction g(): ecrire(parent.x)\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'parent' ne s'utilise que dans une méthode d'une classe qui 'herite' d'une autre",
+    "ligne": 3,
+    "colonne": 26
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_operateur_manquant",
+   "fichier": "<test>",
+   "source": "classe A:\n    x: entier\nfin\nvariable a = A(1) + A(2)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'+' n'est pas défini pour un A : ajoutez une méthode 'plus(autre: A)' à la classe",
+    "ligne": 4,
+    "colonne": 19
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_variadique_types_1",
+   "fichier": "<test>",
+   "source": "fonction f(...a: liste<texte>):\n    ecrire(a)\nfin\nf(\"a\", 2)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "argument 2 de 'f' : texte attendu, mais entier fourni",
+    "ligne": 4,
+    "colonne": 8
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_variadique_types_2",
+   "fichier": "<test>",
+   "source": "fonction n(...a) -> entier: retourner longueur(a)\necrire(n(), n(1, \"b\", vrai))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "0 3\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_decorateur_invalide",
+   "fichier": "<test>",
+   "source": "fonction d(x: entier) -> entier: retourner x\n@d\nfonction f():\n    ecrire(1)\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "un décorateur doit retourner une fonction, mais celui-ci retourne un entier",
+    "ligne": 2,
+    "colonne": 2
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_lambda_sans_contexte_1",
+   "fichier": "<test>",
+   "source": "variable f = fonction(x): x * 2\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "impossible de déduire le type du paramètre 'x' : précisez-le (ex : x: entier)",
+    "ligne": 1,
+    "colonne": 23
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_lambda_sans_contexte_2",
+   "fichier": "<test>",
+   "source": "variable f = fonction(x: entier): x * 2\necrire(f(4))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "8\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_optionnel_doit_etre_teste_1",
+   "fichier": "<test>",
+   "source": "variable p: texte? = nul\necrire(p + \"x\")\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'+' impossible sur un texte? (la valeur peut être nul : testez-la avec 'si x != nul' ou donnez une valeur de repli avec 'x ?? valeur')",
+    "ligne": 2,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_optionnel_doit_etre_teste_2",
+   "fichier": "<test>",
+   "source": "variable p: texte = nul\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'p' est de type texte, mais reçoit un nul",
+    "ligne": 1,
+    "colonne": 21
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_retour_precoce_affine",
+   "fichier": "<test>",
+   "source": "fonction f(n: entier?) -> entier:\n    si n == nul:\n        retourner 0\n    fin\n    retourner n + 1\nfin\necrire(f(nul), f(2))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "0 3\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_sinon_nul_inutile",
+   "fichier": "<test>",
+   "source": "variable a = 1\necrire(a ?? 2)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'??' est inutile : la valeur de gauche est un entier, elle ne peut jamais être nul",
+    "ligne": 2,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_plage_1",
+   "fichier": "<test>",
+   "source": "ecrire(1.5..3)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'..' attend deux entiers, mais la borne de gauche est un reel",
+    "ligne": 1,
+    "colonne": 11
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_plage_2",
+   "fichier": "<test>",
+   "source": "ecrire(1..4)\npour i dans 0..2:\n    ecrire(i)\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "[1, 2, 3]\n0\n1\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_filtrer_type",
+   "fichier": "<test>",
+   "source": "ecrire(filtrer([1], fonction(x): x + 1))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "argument 2 de 'filtrer' : la fonction doit retourner un booleen, mais retourne un entier",
+    "ligne": 1,
+    "colonne": 15
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_selon_enum_incomplet",
+   "fichier": "<test>",
+   "source": "enumeration C: A, B fin\nfonction f(c: C) -> texte:\n    selon c:\n        cas C.A: retourner \"a\"\n    fin\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "ce 'selon' sur C n'est pas complet : il manque C.B (ajoutez les cas manquants ou un 'sinon')",
+    "ligne": 3,
+    "colonne": 5
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_methode_native_inconnue_1",
+   "fichier": "<test>",
+   "source": "variable l = [1]\nl.ajoutr(2)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "un liste<entier> n'a pas de méthode 'ajoutr' (vouliez-vous dire 'ajouter' ?)",
+    "ligne": 2,
+    "colonne": 3
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_methode_native_inconnue_2",
+   "fichier": "<test>",
+   "source": "variable l = [1]\necrire(l.longueur)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'longueur' est une méthode : il faut l'appeler avec des parenthèses, ex : .longueur()",
+    "ligne": 2,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_conditionnelle_types_1",
+   "fichier": "<test>",
+   "source": "variable s = si vrai alors 1 sinon \"a\"\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "les deux branches de 'si … alors … sinon …' ont des types incompatibles : entier et texte",
+    "ligne": 1,
+    "colonne": 14
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_conditionnelle_types_2",
+   "fichier": "<test>",
+   "source": "variable n = si 1 > 0 alors \"p\" sinon nul\necrire(n ?? \"-\")\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "p\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_destructuration_taille",
+   "fichier": "<test>",
+   "source": "variable a, b = [1, 2, 3]\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurExecution",
+    "message": "déstructuration impossible : 2 variable(s) mais la liste contient 3 élément(s)",
+    "ligne": 1,
+    "colonne": 1
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_e2_fermeture_dans_boucle_1",
+   "fichier": "<test>",
+   "source": "variable fs: liste<fonction<entier>> = []\npour i dans 1..4:\n    ajouter(fs, fonction(): i)\nfin\nchaque(fs, fonction(f): ecrire(f()))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "1\n2\n3\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_e2_fermeture_dans_boucle_2",
+   "fichier": "<test>",
+   "source": "variable fs: liste<fonction<entier>> = []\nvariable i = 0\ntantque i < 3:\n    variable j = i\n    fs.ajouter(fonction(): j)\n    i += 1\nfin\necrire(fs.appliquer(fonction(f): f()))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "[0, 1, 2]\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_e3_affinement_invalide_par_affectation_1",
+   "fichier": "<test>",
+   "source": "variable p: texte? = \"a\"\nsi p != nul:\n    p = nul\n    ecrire(longueur(p))\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "'longueur' attend une liste, un dico ou un texte, mais texte? fourni",
+    "ligne": 4,
+    "colonne": 20
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_e3_affinement_invalide_par_affectation_2",
+   "fichier": "<test>",
+   "source": "variable p: texte? = \"a\"\nsi p != nul:\n    variable f = fonction(): p.longueur()\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurType",
+    "message": "une valeur de type texte? n'a pas de champ ni de méthode ('.longueur') (la valeur peut être nul : testez-la avec 'si x != nul' ou donnez une valeur de repli avec 'x ?? valeur')",
+    "ligne": 3,
+    "colonne": 32
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_e5_caractere_exotique_et_overflow",
+   "fichier": "<test>",
+   "source": "ecrire(²)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurLexicale",
+    "message": "caractère inattendu '²'",
+    "ligne": 1,
+    "colonne": 8
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_e7_decorateur_declare_apres",
+   "fichier": "<test>",
+   "source": "@deco\nfonction add(a: entier, b: entier) -> entier:\n    retourner a + b\nfin\nfonction deco(f: fonction<entier, entier, entier>) -> fonction<entier, entier, entier>:\n    retourner f\nfin\necrire(add(1, 2))\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "3\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_e8_chevron_colle_au_egal",
+   "fichier": "<test>",
+   "source": "variable a: liste<entier>= [1]\necrire(a)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "[1]\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_e9_divers_1",
+   "fichier": "<test>",
+   "source": "variable q: quelconque = []\nsi q:\n    ecrire(1)\nfin\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurExecution",
+    "message": "la condition de 'si' doit être un booleen, mais c'est un liste",
+    "ligne": 2,
+    "colonne": 4
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_e9_divers_2",
+   "fichier": "<test>",
+   "source": "ecrire(\"a\\qb\")\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "",
+   "stderr": "",
+   "code": 1,
+   "erreur": {
+    "type": "ErreurLexicale",
+    "message": "échappement inconnu '\\q' (connus : \\n \\t \\r \\\\ \\\" \\' \\0 \\uXXXX ; pour un '\\' seul écrivez '\\\\')",
+    "ligne": 1,
+    "colonne": 10
+   },
+   "fixture": null
+  },
+  {
+   "nom": "test_e9_divers_3",
+   "fichier": "<test>",
+   "source": "variable a: quelconque = vrai\nvariable b: quelconque = 1\necrire(a == b)\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "faux\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_e9_divers_4",
+   "fichier": "<test>",
+   "source": "ecrire(\"\\u00e9\")\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "é\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  },
+  {
+   "nom": "test_e9_divers_5",
+   "fichier": "<test>",
+   "source": "fonction g() -> entier:\n    tantque vrai:\n        retourner 1\n    fin\nfin\necrire(g())\n",
+   "arguments": [],
+   "entree": "",
+   "stdout": "1\n",
+   "stderr": "",
+   "code": 0,
+   "erreur": null,
+   "fixture": null
+  }
+ ]
+}

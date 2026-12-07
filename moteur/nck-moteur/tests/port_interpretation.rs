@@ -22,6 +22,7 @@ use nck_moteur::erreurs::EspeceErreur;
 use nck_moteur::interpreteur;
 
 /// Un cas du corpus, tel que écrit par `outils/fix_execution.py`.
+#[derive(Clone)]
 struct Cas {
     nom: String,
     fichier: String,
@@ -36,6 +37,7 @@ struct Cas {
 }
 
 /// L'erreur attendue (espèce Python, message, position).
+#[derive(Clone)]
 struct ErreurAttendue {
     type_: String,
     message: String,
@@ -266,11 +268,15 @@ fn erreur_attendue(json: Option<&Json>) -> Result<Option<ErreurAttendue>, String
 
 /// Le corpus complet, depuis `tests/cas_execution/attendus.json`.
 fn corpus() -> Vec<Cas> {
-    let chemin = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/cas_execution/attendus.json"
-    );
-    let brut = std::fs::read_to_string(chemin)
+    corpus_de("attendus.json")
+}
+
+/// Un corpus du dossier `tests/cas_execution/` — `attendus.json` pour les
+/// programmes d'exemple (P3), `test_nck.json` pour la suite de comportement
+/// `tests/test_nck.py`, figée par `outils/figer_tests_nck.py` (P8).
+fn corpus_de(nom: &str) -> Vec<Cas> {
+    let chemin = format!("{}/tests/cas_execution/{nom}", env!("CARGO_MANIFEST_DIR"));
+    let brut = std::fs::read_to_string(&chemin)
         .unwrap_or_else(|e| panic!("lecture de {chemin} : {e}"));
     let json = Lecteur::nouveau(&brut)
         .prendre()
@@ -431,18 +437,61 @@ fn verifier(cas: &Cas) -> Result<(), String> {
 fn corpus_execution() {
     let cas = corpus();
     assert!(!cas.is_empty(), "le corpus d'exécution est vide");
-    let mut echoues = Vec::new();
-    for un in &cas {
-        if let Err(ecart) = verifier(un) {
-            echoues.push(format!("### {}\n{ecart}", un.nom));
-        }
-    }
+    let echoues = passer(&cas);
     assert!(
         echoues.is_empty(),
         "{} cas en écart :\n\n{}",
         echoues.len(),
         echoues.join("\n\n")
     );
+}
+
+/// La suite de comportement `tests/test_nck.py` (125 cas figés).
+///
+/// C'est elle qui protège le langage après P8 : chaque programme y est un
+/// fragment de la documentation vivante — types, contrôle, fonctions,
+/// classes, erreurs, bornes numériques. L'or vient de
+/// `outils/figer_tests_nck.py`, qui lit la source des tests Python.
+#[test]
+fn suite_de_comportement_test_nck() {
+    let cas = corpus_de("test_nck.json");
+    assert!(
+        cas.len() >= 120,
+        "corpus test_nck trop petit : {} cas",
+        cas.len()
+    );
+    let avec_erreur = cas.iter().filter(|c| c.erreur.is_some()).count();
+    assert!(
+        avec_erreur >= 30,
+        "seulement {avec_erreur} cas d'erreur : la suite perd sa couverture négative"
+    );
+    let echoues = passer(&cas);
+    assert!(
+        echoues.is_empty(),
+        "{} cas en écart :\n\n{}",
+        echoues.len(),
+        echoues.join("\n\n")
+    );
+}
+
+/// Joue tous les cas ; rend les écarts (un texte par cas fautif).
+fn passer(cas: &[Cas]) -> Vec<String> {
+    // Même condition que le binaire : grande pile, sinon une récursion
+    // profonde (cas `test_recursion_trop_profonde`) déborde au lieu de lever.
+    // Chaque cas trie ses écarts **dans l'ordre du corpus** : le fil rend un
+    // vecteur indexé, pas des résultats dans l'ordre d'achèvement.
+    let resultats: Vec<Result<(), String>> = nck_moteur::pile::avec_grande_pile({
+        let copies: Vec<Cas> = cas.to_vec();
+        move || copies.iter().map(verifier).collect()
+    })
+    .expect("fil du moteur");
+    let mut echoues = Vec::new();
+    for (un, resultat) in cas.iter().zip(resultats) {
+        if let Err(ecart) = resultat {
+            echoues.push(format!("### {}\n{ecart}", un.nom));
+        }
+    }
+    echoues
 }
 
 /// Le corpus couvre bien les deux faces : programmes qui réussissent et

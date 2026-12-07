@@ -599,6 +599,40 @@ de `main` : c'est la référence, pas un artefact du portage.
 
 ---
 
+### État de P8 (au fil de l'eau)
+
+- **Étape 1 — faite** : les cinq corpus de parité sont figés dans
+  `moteur/nck-moteur/tests/ors/` (23 fichiers, 347 Kio, versionnés) par
+  `outils/figer_ors.py`. `cargo test` les lit sans Python et sans corpus
+  préexistant — vérifié en vidant `moteur/target/corpus-*`.
+- **Étape 2 — faite** : `tests/test_nck.py` (103 tests) est figé en 125 cas
+  d'exécution (`tests/cas_execution/test_nck.json`) par
+  `outils/figer_tests_nck.py`, qui **lit la source des tests** (analyse
+  statique) et vérifie que l'attendu du test concorde avec ce que produit le
+  moteur avant de le figer. `port_interpretation.rs` les rejoue ; 21 tests
+  sont écartés avec leur raison (fichiers, `argv`, stdin — couverts par les
+  bancs CLI/paquets).
+
+  Cette étape a **trouvé deux défauts** que le corpus P3 ne voyait pas :
+
+  1. **Fermetures en boucle (E2)** — `expr_contient_fonction` renvoyait faux
+     pour une `FonctionAnonyme` dont le corps ne contenait pas de fonction :
+     `pour i dans 1..4: ajouter(fs, fonction(): i)` donnait `3, 3, 3` au lieu
+     de `1, 2, 3`. Python teste la **présence** d'une fonction, pas son
+     contenu. Corrigé.
+  2. **Récursion profonde** — chaque appel NCK traverse une dizaine de
+     fonctions Rust (~20 Kio de pile en `debug`) ; la pile principale de
+     8 Mio ne tenait pas `LIMITE_RECURSION` (2000), donc le programme
+     débordait **avant** de lever l'erreur attrapable. `src/pile.rs` exécute
+     le moteur dans un fil de 64 Mio ; `nck`, `nck-exec` et les tests
+     passent par lui. C'est un détail du portage, invisible côté programme.
+
+- **Étapes 3 à 5 — restantes** : CI, décision `installateur/`, suppression.
+  **`installateur/` attend une décision utilisateur** : PyInstaller embarque
+  `nck/`, donc supprimer le Python impose soit de basculer l'installateur sur
+  le binaire natif, soit de le laisser en place (et P8 ne peut alors pas
+  supprimer `nck/`).
+
 ## 7. Définition de « fini » (global, pour l'utilisateur)
 
 - `cargo build --release` : 0 erreur, **0 warning**.
