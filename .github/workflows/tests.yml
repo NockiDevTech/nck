@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+  pull-requests: write
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -33,17 +37,23 @@ jobs:
         shell: bash
         run: cargo test --manifest-path moteur/Cargo.toml 2>&1 | tee sortie-tests.txt; exit ${PIPESTATUS[0]}
       # TEMPORAIRE (diagnostic) : les journaux d'Actions sont inaccessibles
-      # depuis l'environnement de développement ; on remonte donc les fautes de
-      # compilation et les noms de tests en échec dans les annotations.
+      # depuis l'environnement de développement ; on publie donc la sortie des
+      # tests dans un commentaire de PR, lisible par l'API.
       - name: Diagnostic des échecs
-        if: failure()
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         shell: bash
         run: |
-          echo "::error::=== ERREURS DE COMPILATION ==="
-          grep -E "^error(\[E[0-9]+\])?:" -A 8 sortie-tests.txt | head -c 6000 | while IFS= read -r ligne; do
-            echo "::error::${ligne}"
-          done
-          echo "::error::=== FIN ==="
+          {
+            echo "### Sortie des tests — ${{ matrix.os }}"
+            echo '```'
+            head -c 55000 sortie-tests.txt
+            echo
+            echo '```'
+          } > diagnostic.md
+          gh pr comment "$PR" --body-file diagnostic.md || true
       - name: Conserver la sortie des tests
         if: always()
         uses: actions/upload-artifact@v4
