@@ -1172,6 +1172,9 @@ impl Registre {
                 return Err(ErreurPaquet::nouveau(format!("source invalide : {nom}@{version}")));
             };
             let adresse = Adresse::analyser(url, Some(&self.adresse));
+            if std::env::var("NCK_DEBUG").is_ok() {
+                eprintln!("DEBUG versions: url={url:?} base={:?} -> {:?}", self.adresse.texte(), adresse.texte());
+            }
             if !adresse.est_locale() {
                 return Err(ErreurPaquet::nouveau(
                     "l'index distant doit référencer des archives HTTPS",
