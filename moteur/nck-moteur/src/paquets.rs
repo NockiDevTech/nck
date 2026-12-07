@@ -3061,6 +3061,7 @@ mod tests_zip {
             ("valide.zip", None),
         ];
         assert!(dossier.is_dir(), "corpus absent : relancer `python3 outils/figer_ors.py`");
+        let mut ecarts: Vec<String> = Vec::new();
         for (nom, attendu) in cas {
             let chemin = dossier.join(nom);
             let contenu = std::fs::read(&chemin).unwrap_or_else(|e| panic!("{} : {e}", chemin.display()));
@@ -3070,12 +3071,16 @@ mod tests_zip {
             std::fs::create_dir_all(&temporaire).expect("dossier de test");
             let resultat = extraire(&contenu, &temporaire);
             let temporaire_texte = temporaire.display().to_string();
-            match (resultat, attendu) {
+            let verifier_cas = || -> Result<(), String> { match (resultat, attendu) {
                 (Ok(manifeste), None) => {
-                    assert_eq!(manifeste.texte("nom"), Some("x"), "{nom}");
-                    assert!(temporaire.join("module.nck").is_file(), "{nom}");
-                    assert!(temporaire.join("sous/a.txt").is_file(), "{nom}");
-                    assert!(temporaire.join("LICENSE").is_file(), "{nom}");
+                    if manifeste.texte("nom") != Some("x") {
+                        return Err(format!("{nom} : nom du manifeste inattendu"));
+                    }
+                    for attendu_fichier in ["module.nck", "sous/a.txt", "LICENSE"] {
+                        if !temporaire.join(attendu_fichier).is_file() {
+                            return Err(format!("{nom} : {attendu_fichier} non extrait"));
+                        }
+                    }
                 }
                 (Err(erreur), Some(attendu)) => {
                     // Windows écrit `C:\tmp\…` (et le message de `io::Error`
@@ -3094,18 +3099,26 @@ mod tests_zip {
                     // le chemin et l'intention.
                     if voulu.contains("[Errno 2]") {
                         let prefixe = voulu.split(" : [Errno 2]").next().unwrap_or(&voulu);
-                        assert!(
-                            obtenu.starts_with(prefixe),
-                            "{nom} : « {obtenu} » doit commencer par « {prefixe} »"
-                        );
-                    } else {
-                        assert_eq!(obtenu, voulu, "{nom} (chemin : {temporaire_texte})");
+                        if !obtenu.starts_with(prefixe) {
+                            return Err(format!("{nom} : « {obtenu} » doit commencer par « {prefixe} »"));
+                        }
+                    } else if obtenu != voulu {
+                        return Err(format!("{nom} : obtenu « {obtenu} » / attendu « {voulu} » (chemin : {temporaire_texte})"));
                     }
                 }
-                (resultat, attendu) => panic!("{nom} : attendu {attendu:?}, obtenu {resultat:?}"),
+                (resultat, attendu) => {
+                    return Err(format!("{nom} : attendu {attendu:?}, obtenu {resultat:?}"))
+                }
             }
+            Ok(())
+            };
+            let verdict = verifier_cas();
             let _ = std::fs::remove_dir_all(&temporaire);
+            if let Err(ecart) = verdict {
+                ecarts.push(ecart);
+            }
         }
+        assert!(ecarts.is_empty(), "{}", ecarts.join("\n"));
     }
 }
 
