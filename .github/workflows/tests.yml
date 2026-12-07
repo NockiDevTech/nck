@@ -33,29 +33,6 @@ jobs:
           filter: ""
           clean: true
       - uses: dtolnay/rust-toolchain@stable
-      - name: Diagnostic SQLite (temporaire)
-        if: runner.os == 'Linux'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          {
-            echo "=== fichiers ==="
-            ls -l /usr/lib/x86_64-linux-gnu/libsqlite3* 2>&1 | head -5
-            echo "=== ldconfig ==="
-            ldconfig -p 2>/dev/null | grep -i sqlite | head -5
-            echo "=== sonde ==="
-            echo 'ecrire(base_version())' > "$RUNNER_TEMP/sonde.nck"
-            BIN=$(find moteur/target/debug -maxdepth 1 -name nck -type f | head -1)
-            echo "binaire=$BIN"
-            "$BIN" "$RUNNER_TEMP/sonde.nck" 2>&1 | head -5
-            echo "code=${PIPESTATUS[0]}"
-            # bibliotheques vues par dlopen dans ce contexte
-            echo "=== ldd ==="
-            ldd "$BIN" 2>&1 | head -10
-          } > "$RUNNER_TEMP/diag.txt" 2>&1 || true
-          gh pr comment "$PR" --body-file "$RUNNER_TEMP/diag.txt" || true
       - name: Tests du moteur
         shell: bash
         run: cargo test --manifest-path moteur/Cargo.toml 2>&1 | tee sortie-tests.txt; exit ${PIPESTATUS[0]}

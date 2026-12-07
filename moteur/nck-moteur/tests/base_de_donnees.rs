@@ -52,19 +52,30 @@ fn dossier_temporaire(nom: &str) -> std::path::PathBuf {
     base
 }
 
-/// Vrai si SQLite est chargeable sur cette machine.
+/// Vrai si SQLite est chargeable sur cette machine, et message d'erreur
+/// observé sinon (utile pour diagnostiquer une image de CI sans la DLL).
 ///
 /// La sonde n'est lancée **qu'une fois** par processus : les tests tournent en
 /// parallèle et partageraient sinon le même dossier temporaire, dont la
 /// suppression par l'un ferait échouer le `current_dir` de l'autre.
 fn sqlite_disponible() -> bool {
+    diagnostic().0
+}
+
+fn diagnostic() -> &'static (bool, String) {
     use std::sync::OnceLock;
-    static DISPONIBLE: OnceLock<bool> = OnceLock::new();
-    *DISPONIBLE.get_or_init(|| {
+    static SONDE: OnceLock<(bool, String)> = OnceLock::new();
+    SONDE.get_or_init(|| {
         let dossier = dossier_temporaire("dispo");
-        let (stdout, _, code) = executer("ecrire(base_version())\n", &dossier);
+        let (stdout, stderr, code) = executer("ecrire(base_version())\n", &dossier);
         let _ = std::fs::remove_dir_all(&dossier);
-        code == 0 && !stdout.trim().is_empty()
+        let disponible = code == 0 && !stdout.trim().is_empty();
+        let message = if disponible {
+            stdout.trim().to_string()
+        } else {
+            format!("code {code}, stdout « {} », stderr « {} »", stdout.trim(), stderr.trim())
+        };
+        (disponible, message)
     })
 }
 
@@ -78,7 +89,8 @@ fn exiger_sqlite() -> bool {
     }
     assert!(
         disponible,
-        "SQLite devrait être disponible sur cette plateforme : base_version() échoue"
+        "SQLite devrait être disponible sur cette plateforme : base_version() échoue — {}",
+        diagnostic().1
     );
     true
 }
