@@ -17,9 +17,11 @@ jobs:
         # compiler (chemins, séparateurs, encodage de la console).
         os: [ubuntu-latest, windows-latest]
     steps:
-      # `fetch-depth: 0` + pas de filtre : le checkout doit être **complet**
-      # (l'activation du filtre de blobs sur le dépôt faisait arriver un
-      # `exemples/` partiel sur le runner, sans que l'étape échoue).
+      # Le runner a déjà exécuté un arbre **obsolète** (`HEAD` sans rapport avec
+      # le commit poussé, `exemples/` réduit à 3 entrées) sans que l'étape de
+      # checkout échoue. On épingle donc le SHA de l'événement, on demande
+      # l'historique complet et on nettoie l'arbre : le test doit voir le
+      # commit qu'on vient de pousser, pas un état intermédiaire.
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -27,27 +29,6 @@ jobs:
           filter: ""
           clean: true
       - uses: dtolnay/rust-toolchain@stable
-      # Diagnostic temporaire : l'état du checkout avant les tests (le dossier
-      # `exemples/` n'a pas le même contenu sur le runner qu'en local).
-      - name: État du checkout
-        shell: bash
-        run: |
-          pwd
-          echo "--- racine ---"
-          ls -la | head -20
-          echo "--- exemples ---"
-          ls -la exemples/ | head -25
-          echo "--- git ---"
-          git status --short | head -20
-          git ls-files exemples/ | wc -l
-          git log --oneline -1
-          # Remonté comme erreur : les logs bruts sont inaccessibles depuis le
-          # poste de développement, les annotations ne le sont pas.
-          echo "::error::avant = [$(ls exemples/ | tr '\n' ' ')] | index = $(git ls-files exemples/ | wc -l) | travaux = $(git status --porcelain exemples/ | head -5 | tr '\n' ' ')"
-          echo "::error::sha = $(git rev-parse HEAD) | esprit = $(git rev-parse origin/arena/ca02259e-nck 2>/dev/null || echo n/a)"
-          echo "::error::ls-tree = $(git ls-tree --name-only HEAD exemples/ | wc -l)"
-          git ls-files -v exemples/ | head -10
-          exit 1
       - name: Tests du moteur
         shell: bash
         run: cargo test --manifest-path moteur/Cargo.toml 2>&1 | tee sortie-tests.txt; exit ${PIPESTATUS[0]}
