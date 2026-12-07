@@ -41,12 +41,24 @@ jobs:
       # des journaux d'Actions.
       - name: Vérifier l'exécutable et les paquets hors du dépôt
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python installateur/verifier_autonome.py "dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}" 2>&1 | tee valide.txt
           code=${PIPESTATUS[0]}
-          # Le resume est ecrit AVANT toute sortie : `exit` peut le perdre.
-          { echo '### Validation de la distribution'; echo; echo "code de sortie : $code"; echo; echo '```'; tail -40 valide.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Les journaux d'Actions sont inaccessibles depuis l'extérieur : en
+          # cas d'échec, la sortie est poussée sur une branche de diagnostic,
+          # lisible par `git` (donc par l'API du dépôt).
           if [ "$code" -ne 0 ]; then
+            dossier=$(mktemp -d)
+            cp valide.txt "$dossier/validation.txt"
+            cd "$dossier"
+            git init -q .
+            git config user.name "CI"
+            git config user.email "ci@nck.local"
+            git add validation.txt
+            git commit -q -m "diagnostic de validation (${{ matrix.nom }})"
+            git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/diagnostic-validation || true
             exit 1
           fi
       - name: Installateur Windows (Inno Setup)
