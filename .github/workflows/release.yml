@@ -35,32 +35,15 @@ jobs:
         run: cargo test --manifest-path moteur/Cargo.toml
       - name: Construire l'exécutable
         run: python installateur/construire.py
-      # `verifier_autonome.py` écrit la raison de son échec sur **stderr** et
-      # sort en code 1 ; sans `tee`, GitHub ne montre que ce code. On affiche
-      # donc la sortie dans une annotation, seule lisible depuis l'extérieur
-      # des journaux d'Actions.
       - name: Vérifier l'exécutable et les paquets hors du dépôt
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          python installateur/verifier_autonome.py "dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}" 2>&1 | tee valide.txt
-          code=${PIPESTATUS[0]}
-          # Les journaux d'Actions sont inaccessibles depuis l'extérieur : en
-          # cas d'échec, la sortie est poussée sur une branche de diagnostic,
-          # lisible par `git` (donc par l'API du dépôt).
-          if [ "$code" -ne 0 ]; then
-            dossier=$(mktemp -d)
-            cp valide.txt "$dossier/validation.txt"
-            cd "$dossier"
-            git init -q .
-            git config user.name "CI"
-            git config user.email "ci@nck.local"
-            git add validation.txt
-            git commit -q -m "diagnostic de validation (${{ matrix.nom }})"
-            git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/diagnostic-validation || true
-            exit 1
-          fi
+          echo "::error::MARQUEUR-ETAPE-DEBUT"
+          python installateur/verifier_autonome.py "dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}" > valide.txt 2>&1
+          code=$?
+          echo "::error::MARQUEUR-CODE=$code TAILLE=$(wc -c < valide.txt)"
+          sed 's/^/::error::/' valide.txt | head -25
+          exit $code
       - name: Installateur Windows (Inno Setup)
         if: runner.os == 'Windows'
         shell: pwsh
