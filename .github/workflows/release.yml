@@ -45,6 +45,7 @@ jobs:
           # On appelle donc l'interpréteur par son chemin exact.
           PY="$(command -v python)"
           echo "::error::PYTHON=$PY"
+          "$PY" -c "print('bonjour depuis python')"; echo "::error::PYTHON-VIVANT=$?"
           "$PY" installateur/verifier_autonome.py "dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}" > valide.txt 2>&1
           code=$?
           echo "::error::MARQUEUR-CODE=$code TAILLE=$(wc -c < valide.txt)"
