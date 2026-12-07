@@ -144,14 +144,14 @@ ecrire("ferme")
     let _ = std::fs::remove_dir_all(&dossier);
     assert_eq!(code, 0, "programme SQLite en échec : {stderr}\n{stdout}");
     for attendu in [
-        "creation:0",
-        "inseres:1",
-        "dernier id:1",
-        "nb:1",
-        "id:1",
-        "nom:Awa",
-        "solde:1250.5",
-        "note:nul",
+        "creation: 0",
+        "inseres: 1",
+        "dernier id: 1",
+        "nb: 1",
+        "id: 1",
+        "nom: Awa",
+        "solde: 1250.5",
+        "note: nul",
         "ferme",
     ] {
         assert!(
@@ -181,11 +181,11 @@ base_fermer(b)
     let _ = std::fs::remove_dir_all(&dossier);
     assert_eq!(code, 0, "échec : {stderr}\n{stdout}");
     assert!(
-        stdout.contains("valeur:Awa', DELETE FROM c; --"),
+        stdout.contains("valeur: Awa', DELETE FROM c; --"),
         "la valeur liée a été altérée :\n{stdout}"
     );
     assert!(
-        stdout.contains("nb:1"),
+        stdout.contains("nb: 1"),
         "la table a été vidée : injection réussie !\n{stdout}"
     );
 }
@@ -205,7 +205,7 @@ attraper e:
     ecrire("erreur attrapee:", e.message)
 fin
 essayer:
-    variable y = base_fermer(9999)
+    base_fermer(9999)
 attraper e:
     ecrire("base inconnue:", e.message)
 fin
