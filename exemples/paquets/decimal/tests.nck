@@ -1,0 +1,245 @@
+// Tests du paquet `decimal` — à exécuter depuis ce dossier :
+//
+//     nck verifier tests.nck
+//     nck tests.nck
+//
+// Sortie attendue : une ligne par test, puis « N tests, 0 échec ».
+// Toute régression casse la CI (moteur/nck-moteur/tests/paquet_decimal.rs).
+
+depuis "module.nck" importer Decimal, ErreurDecimal
+
+variable total = 0
+variable echecs = 0
+
+fonction egal_txt(obtenu: texte, attendu: texte):
+    total = total + 1
+    si (obtenu == attendu):
+        ecrire(f"  ok   {obtenu}")
+    sinon:
+        echecs = echecs + 1
+        ecrire(f"  ÉCHEC attendu « {attendu} », obtenu « {obtenu} »")
+    fin
+fin
+
+fonction egal_ent(obtenu: entier, attendu: entier):
+    egal_txt(texte(obtenu), texte(attendu))
+fin
+
+fonction egal_bool(obtenu: booleen, attendu: booleen):
+    egal_txt(si obtenu alors "vrai" sinon "faux", si attendu alors "vrai" sinon "faux")
+fin
+
+fonction egal_montant(obtenu: Decimal, attendu: texte):
+    egal_txt(obtenu.texte(), attendu)
+fin
+
+/// Le bloc doit lever une ErreurDecimal ; sinon c'est un échec.
+fonction echec_attendu(action: fonction<rien>, quoi: texte):
+    total = total + 1
+    essayer:
+        action()
+        echecs = echecs + 1
+        ecrire(f"  ÉCHEC {quoi} : aucune erreur levée")
+    attraper ErreurDecimal e:
+        ecrire(f"  ok   {quoi} → {e.message}")
+    fin
+fin
+
+// ---------------------------------------------------------------------------
+ecrire("Analyse des montants")
+// ---------------------------------------------------------------------------
+egal_montant(Decimal.analyser("1234.5"), "1234,5")
+egal_montant(Decimal.analyser("1 250,50"), "1250,5")
+egal_montant(Decimal.analyser("1.250,50"), "1250,5")
+egal_montant(Decimal.analyser("1,250.50"), "1250,5")
+egal_montant(Decimal.analyser("1.234.567"), "1234567")
+egal_montant(Decimal.analyser("1 234 567"), "1234567")
+egal_montant(Decimal.analyser("42"), "42")
+egal_montant(Decimal.analyser("-42"), "-42")
+egal_montant(Decimal.analyser("+42"), "42")
+egal_montant(Decimal.analyser("12,5 €"), "12,5")
+egal_montant(Decimal.analyser("12 500 FCFA"), "12500")
+egal_montant(Decimal.analyser("0.125"), "0,125")
+egal_montant(Decimal.analyser("  7,5  "), "7,5")
+egal_montant(Decimal.analyser(",5"), "0,5")
+// Ambiguïté assumée : point + 3 chiffres après 1-3 chiffres = milliers.
+egal_montant(Decimal.analyser("1.250"), "1250")
+egal_montant(Decimal.analyser("1,250"), "1,25")
+
+// ---------------------------------------------------------------------------
+ecrire("Précision décimale (le point de départ du module)")
+// ---------------------------------------------------------------------------
+egal_bool(0.1 + 0.2 == 0.30000000000000004, vrai)          // le réel natif ment
+egal_bool(Decimal.analyser("0.1") + Decimal.analyser("0.2") == Decimal.analyser("0.3"), vrai)
+egal_montant(Decimal.analyser("0.1") + Decimal.analyser("0.2"), "0,3")
+egal_montant(Decimal.somme([Decimal.analyser("0.1"), Decimal.analyser("0.2")]), "0,3")
+egal_montant(Decimal.analyser("1,005") + Decimal.analyser("2,005"), "3,01")
+egal_bool(Decimal.analyser("1.10") == Decimal.analyser("1.1"), vrai)
+
+// ---------------------------------------------------------------------------
+ecrire("Arithmétique")
+// ---------------------------------------------------------------------------
+egal_montant(Decimal.analyser("10.50") + Decimal.analyser("2.25"), "12,75")
+egal_montant(Decimal.analyser("10.50") - Decimal.analyser("2.25"), "8,25")
+egal_montant(Decimal.analyser("-2.5") * Decimal.analyser("-4"), "10")
+egal_montant(Decimal.analyser("2.5") * Decimal(4), "10")
+egal_montant(Decimal.analyser("10") / Decimal(4), "2,5")
+egal_montant(Decimal(1) / Decimal(8), "0,125")
+egal_ent(Decimal.analyser("-7").signe(), -1)
+egal_montant(Decimal.analyser("-7").oppose(), "7")
+egal_montant(Decimal.analyser("-7").valeur_absolue(), "7")
+egal_bool(Decimal(0).est_nul(), vrai)
+
+// ---------------------------------------------------------------------------
+ecrire("Arrondi bancaire (au pair le plus proche)")
+// ---------------------------------------------------------------------------
+egal_montant(Decimal.analyser("0.125").arrondir(2), "0,12")
+egal_montant(Decimal.analyser("0.135").arrondir(2), "0,14")
+egal_montant(Decimal.analyser("2.5").arrondir(0), "2")
+egal_montant(Decimal.analyser("3.5").arrondir(0), "4")
+egal_montant(Decimal.analyser("0.5").arrondir(0), "0")
+egal_montant(Decimal.analyser("1.5").arrondir(0), "2")
+egal_montant(Decimal.analyser("-2.5").arrondir(0), "-2")
+egal_montant(Decimal.analyser("-3.5").arrondir(0), "-4")
+egal_montant(Decimal.analyser("1,004").arrondir(2), "1")
+egal_montant(Decimal.analyser("1,005").arrondir(2), "1")
+egal_montant(Decimal.analyser("1,015").arrondir(2), "1,02")
+egal_montant(Decimal.analyser("2,675").arrondir(2), "2,68")
+
+// ---------------------------------------------------------------------------
+ecrire("Troncature (vers zéro)")
+// ---------------------------------------------------------------------------
+egal_montant(Decimal.analyser("2.99").tronquer(1), "2,9")
+egal_montant(Decimal.analyser("-2.99").tronquer(1), "-2,9")
+egal_montant(Decimal.analyser("2,999").tronquer(0), "2")
+egal_montant(Decimal.analyser("-2,999").tronquer(0), "-2")
+
+// ---------------------------------------------------------------------------
+ecrire("Division")
+// ---------------------------------------------------------------------------
+egal_montant(Decimal(10).diviser_par(Decimal(3), 2), "3,33")
+egal_montant(Decimal(1).diviser_par(Decimal(3), 4), "0,3333")
+egal_montant(Decimal(-10).diviser_par(Decimal(3), 2), "-3,33")
+egal_montant(Decimal(10).diviser_par(Decimal(4), 2), "2,5")
+egal_montant(Decimal(0).diviser_par(Decimal(7), 2), "0")
+echec_attendu(fonction():
+    variable jete = Decimal(1).divise(Decimal(3))
+fin, "1/3 non exacte")
+echec_attendu(fonction():
+    variable jete = Decimal(1).divise(Decimal(0))
+fin, "division par zéro (exacte)")
+echec_attendu(fonction():
+    variable jete = Decimal(1).diviser_par(Decimal(0), 2)
+fin, "division par zéro (arrondie)")
+echec_attendu(fonction():
+    variable jete = Decimal(1) / Decimal(0)
+fin, "opérateur / par zéro")
+
+// ---------------------------------------------------------------------------
+ecrire("Affichage et formatage")
+// ---------------------------------------------------------------------------
+egal_txt(Decimal.analyser("1234.5").texte(), "1234,5")
+egal_txt(Decimal.analyser("1234.5").formater(), "1 234,50")
+egal_txt(Decimal.analyser("1234.5").formater("FCFA"), "1 234,50 FCFA")
+egal_txt(Decimal.analyser("1234567890").formater(""), "1 234 567 890,00")
+egal_txt(Decimal(0).formater("FCFA"), "0,00 FCFA")
+egal_txt(Decimal.analyser("-1234.5").formater("FCFA"), "-1 234,50 FCFA")
+egal_txt(Decimal.analyser("42037.5").formater("FCFA", 0), "42 038 FCFA")
+egal_txt(Decimal.analyser("42037.5").formater("FCFA", 1), "42 037,5 FCFA")
+egal_txt(Decimal.analyser("1.23456789").formater("", 4), "1,2346")
+egal_txt(Decimal.analyser("-0.001").formater("FCFA"), "0,00 FCFA")
+
+// ---------------------------------------------------------------------------
+ecrire("Comparaisons et tri")
+// ---------------------------------------------------------------------------
+egal_bool(Decimal(1) < Decimal(2), vrai)
+egal_bool(Decimal(2) <= Decimal(2), vrai)
+egal_bool(Decimal(3) > Decimal(2), vrai)
+egal_bool(Decimal(3) >= Decimal(4), faux)
+egal_bool(Decimal(1) != Decimal(2), vrai)
+egal_bool(Decimal(1) == Decimal.analyser("1.00"), vrai)
+egal_bool(Decimal(1) == Decimal(2), faux)
+egal_txt(texte(trier([Decimal(3), Decimal.analyser("1.5"), Decimal(2)])), "[1,5, 2, 3]")
+egal_bool(contient([Decimal(1), Decimal(2)], Decimal(2)), vrai)
+egal_bool(contient([Decimal(1), Decimal(2)], Decimal(3)), faux)
+
+// ---------------------------------------------------------------------------
+ecrire("Pourcentages et taxes")
+// ---------------------------------------------------------------------------
+egal_montant(Decimal.analyser("10000").pourcentage(Decimal.analyser("18")), "1800")
+egal_montant(Decimal.analyser("25000").pourcentage(Decimal.analyser("7.5")), "1875")
+egal_montant(Decimal.analyser("356.25").pourcentage(Decimal.analyser("18")), "64,12")
+egal_montant(Decimal.analyser("11800").hors_taxe(Decimal.analyser("18")), "10000")
+egal_montant(Decimal.analyser("100").pourcentage(Decimal.analyser("0")), "0")
+
+// ---------------------------------------------------------------------------
+ecrire("Répartition sans perte")
+// ---------------------------------------------------------------------------
+variable parts = Decimal.repartir(Decimal.analyser("10"), 3)
+egal_ent(longueur(parts), 3)
+egal_montant(parts[0], "3,34")
+egal_montant(parts[1], "3,33")
+egal_montant(parts[2], "3,33")
+egal_bool(Decimal.somme(parts) == Decimal.analyser("10"), vrai)
+variable negs = Decimal.repartir(Decimal.analyser("-10"), 3)
+egal_bool(Decimal.somme(negs) == Decimal.analyser("-10"), vrai)
+variable sans_centimes = Decimal.repartir(Decimal.analyser("100"), 3, 0)
+egal_montant(sans_centimes[0], "34")
+egal_montant(Decimal.somme(sans_centimes), "100")
+
+// ---------------------------------------------------------------------------
+ecrire("Grands nombres (entier = BigInt)")
+// ---------------------------------------------------------------------------
+variable grand = Decimal.analyser("123456789012345678901234567890")
+egal_txt(grand.plus(Decimal(1)).texte(), "123456789012345678901234567891")
+egal_bool(grand.plus(Decimal(1)) > grand, vrai)
+egal_txt(Decimal.analyser("99999999999999999999.99").formater("FCFA"), "99 999 999 999 999 999 999,99 FCFA")
+
+// ---------------------------------------------------------------------------
+ecrire("Erreurs explicites")
+// ---------------------------------------------------------------------------
+echec_attendu(fonction():
+    variable jete = Decimal.analyser("abc")
+fin, "texte non numérique")
+echec_attendu(fonction():
+    variable jete = Decimal.analyser("")
+fin, "montant vide")
+echec_attendu(fonction():
+    variable jete = Decimal.analyser("12,3,4")
+fin, "milliers mal groupés")
+echec_attendu(fonction():
+    variable jete = Decimal.analyser("1.2345.6789")
+fin, "milliers mal groupés (points)")
+echec_attendu(fonction():
+    variable jete = Decimal.analyser("1.234567890123456789012345678901")
+fin, "trop de décimales")
+echec_attendu(fonction():
+    variable jete = Decimal.depuis_unites(1, -1)
+fin, "échelle négative")
+echec_attendu(fonction():
+    variable jete = Decimal.repartir(Decimal(10), 0)
+fin, "répartition en 0 part")
+echec_attendu(fonction():
+    variable jete = Decimal.analyser("5").arrondir(-1)
+fin, "arrondi à -1 décimale")
+// 16 + 16 décimales dépassent MAX_ECHELLE (28).
+echec_attendu(fonction():
+    variable jete = Decimal.analyser("0,0000000000000001").fois(Decimal.analyser("0,0000000000000001"))
+fin, "produit trop précis")
+
+// ---------------------------------------------------------------------------
+ecrire("Le type d'erreur est utilisable")
+// ---------------------------------------------------------------------------
+essayer:
+    lever ErreurDecimal("test du type d'erreur")
+attraper ErreurDecimal e:
+    egal_txt(e.code, "decimal")
+    egal_txt(e.message, "test du type d'erreur")
+fin
+
+// ---------------------------------------------------------------------------
+ecrire("")
+ecrire(f"{total} tests, {echecs} échec(s)")
+si (echecs > 0):
+    quitter(1)
+fin

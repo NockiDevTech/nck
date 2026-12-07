@@ -1,0 +1,7 @@
+{
+  "nom": "decimal",
+  "version": "1.0.0",
+  "description": "Arithmétique décimale exacte pour l'argent : analyse des montants français, arrondi bancaire, TVA et répartition sans perte de centime.",
+  "point_entree": "module.nck",
+  "dependances": {}
+}

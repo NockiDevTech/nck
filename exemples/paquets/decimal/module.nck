@@ -1,0 +1,475 @@
+// decimal — arithmétique décimale exacte pour l'argent.
+//
+// Un montant est stocké sous la forme (unites, echelle) : la valeur vaut
+// unites / 10^echelle. `entier` étant un BigInt de taille illimitée, aucun
+// arrondi ne se produit jamais dans un calcul : 0,1 + 0,2 vaut exactement 0,3.
+//
+// La forme canonique ne conserve pas les zéros inutiles : 1,50 devient (15, 1).
+// C'est ce qui rend l'égalité triviale, et `formater()` s'occupe de l'affichage.
+
+constante MAX_ECHELLE = 28
+
+classe ErreurDecimal herite Erreur:
+    code: texte = "decimal"
+fin
+
+classe Decimal:
+    _unites: entier
+    _echelle: entier = 0
+
+    // -- invariants -------------------------------------------------------
+    //
+    // `valider()` ne fait QUE canonicaliser et ne lève jamais : dans le
+    // moteur actuel, une erreur levée pendant `valider()` est enveloppée en
+    // `Erreur` générique et n'est donc plus attrapable par
+    // `attraper ErreurDecimal`. Les contrôles vivent dans `controler()` et
+    // sont appelés explicitement par les constructeurs publics.
+    fonction valider():
+        tantque (soi._echelle > 0 et soi._unites % 10 == 0):
+            soi._unites = division_entiere(soi._unites, 10)
+            soi._echelle = soi._echelle - 1
+        fin
+        si (soi._unites == 0): soi._echelle = 0
+    fin
+
+    /// Vérifie les bornes d'échelle et lève une `ErreurDecimal` attrapable.
+    fonction controler() -> Decimal:
+        si (soi._echelle < 0):
+            lever ErreurDecimal("échelle négative")
+        fin
+        si (soi._echelle > MAX_ECHELLE):
+            lever ErreurDecimal(f"échelle trop grande (maximum {MAX_ECHELLE})")
+        fin
+        retourner soi
+    fin
+
+    // -- lecture de l'état ------------------------------------------------
+    fonction unites() -> entier: retourner soi._unites
+    fonction echelle() -> entier: retourner soi._echelle
+    fonction est_nul() -> booleen: retourner soi._unites == 0
+    fonction est_positif() -> booleen: retourner soi._unites > 0
+    fonction est_negatif() -> booleen: retourner soi._unites < 0
+
+    fonction signe() -> entier:
+        si (soi._unites > 0): retourner 1
+        si (soi._unites < 0): retourner -1
+        retourner 0
+    fin
+
+    fonction oppose() -> Decimal: retourner Decimal(-soi._unites, soi._echelle)
+    fonction valeur_absolue() -> Decimal: retourner Decimal(absolu(soi._unites), soi._echelle)
+
+    // -- utilitaires internes ---------------------------------------------
+    /// Nombre de chiffres décimaux nécessaires pour comparer deux échelles.
+    fonction _exposant_commun(autre: Decimal) -> entier:
+        retourner maximum(soi._echelle, autre.echelle())
+    fin
+
+    /// `soi` et `autre` ramenés à l'échelle `e`.
+    fonction _auchelle(e: entier) -> Decimal:
+        retourner Decimal(soi._unites * puissance(10, e - soi._echelle), e)
+    fin
+
+    // -- construction -----------------------------------------------------
+    statique fonction depuis_unites(u: entier, e: entier) -> Decimal:
+        retourner Decimal(u, e).controler()
+    fin
+
+    /// 1 234,50 → (123450, 2) ; 500 centimes → 5,00.
+    statique fonction centimes(n: entier) -> Decimal: retourner Decimal(n, 2)
+
+    /// Analyse un montant écrit à la française : « 1 250,50 », « 1.250,50 »,
+    /// « 1250.50 », « -42 », « 12,5 € ». Les espaces (fines ou non) sont des
+    /// séparateurs de milliers et sont ignorés.
+    ///
+    /// Séparateur décimal : la virgule, ou le point. Si les deux apparaissent,
+    /// le plus à droite est décimal et l'autre sépare les milliers.
+    ///
+    /// Un point unique suivi de trois chiffres, après un préfixe de 1 à 3
+    /// chiffres, est un séparateur de milliers : « 1.250 » vaut 1 250. C'est
+    /// irréversiblement ambigu avec un décimal à trois chiffres ; pour un
+    /// montant à trois décimales, utilisez la virgule (« 1,004 »).
+    statique fonction analyser(t: texte) -> Decimal:
+        variable s = Decimal._nettoyer_montant(t)
+        variable negatif = faux
+        si (commence_par(s, "-")):
+            negatif = vrai
+            s = tranche(s, 1)
+        fin
+        si (commence_par(s, "+")):
+            s = tranche(s, 1)
+        fin
+        si (s == ""):
+            lever ErreurDecimal(f"montant invalide : « {nettoyer(t)} »")
+        fin
+
+        variable virgules = Decimal._compter(s, ",")
+        variable points = Decimal._compter(s, ".")
+        variable decimale_txt = ""
+
+        si (Decimal._separateur_decimal(s, virgules, points) >= 0):
+            variable coupe = Decimal._separateur_decimal(s, virgules, points)
+            decimale_txt = tranche(s, coupe + 1)
+            variable entiere_txt = tranche(s, 0, coupe)
+            entiere_txt = remplacer(remplacer(entiere_txt, ",", ""), ".", "")
+            Decimal._exiger_chiffres(entiere_txt, t)
+            Decimal._exiger_chiffres(decimale_txt, t)
+            si (longueur(decimale_txt) > MAX_ECHELLE):
+                lever ErreurDecimal(f"trop de décimales (maximum {MAX_ECHELLE}) : « {nettoyer(t)} »")
+            fin
+            si (entiere_txt == ""):
+                entiere_txt = "0"
+            fin
+            variable unites_entiere = entier(entiere_txt)
+            variable unites = unites_entiere * puissance(10, longueur(decimale_txt)) + entier(decimale_txt)
+            si (negatif):
+                unites = -unites
+            fin
+            retourner Decimal(unites, longueur(decimale_txt))
+        fin
+
+        // Aucun séparateur décimal : ce sont tous des séparateurs de milliers.
+        variable sans_separateurs = remplacer(remplacer(s, ",", ""), ".", "")
+        Decimal._exiger_chiffres(sans_separateurs, t)
+        si (sans_separateurs == ""):
+            lever ErreurDecimal(f"montant invalide : « {nettoyer(t)} »")
+        fin
+        variable unites_entiere = entier(sans_separateurs)
+        si (negatif):
+            unites_entiere = -unites_entiere
+        fin
+        retourner Decimal(unites_entiere, 0)
+    fin
+
+    // -- comparaisons -----------------------------------------------------
+    fonction egal(autre: Decimal) -> booleen:
+        variable e = soi._exposant_commun(autre)
+        retourner soi._unites * puissance(10, e - soi._echelle) == autre.unites() * puissance(10, e - autre.echelle())
+    fin
+
+    fonction inferieur(autre: Decimal) -> booleen:
+        variable e = soi._exposant_commun(autre)
+        retourner soi._unites * puissance(10, e - soi._echelle) < autre.unites() * puissance(10, e - autre.echelle())
+    fin
+
+    fonction superieur(autre: Decimal) -> booleen: retourner autre.inferieur(soi)
+    fonction inferieur_ou_egal(autre: Decimal) -> booleen: retourner non soi.superieur(autre)
+    fonction superieur_ou_egal(autre: Decimal) -> booleen: retourner non soi.inferieur(autre)
+
+    // -- arithmétique exacte ----------------------------------------------
+    fonction plus(autre: Decimal) -> Decimal:
+        variable e = soi._exposant_commun(autre)
+        retourner Decimal(soi._unites * puissance(10, e - soi._echelle) + autre.unites() * puissance(10, e - autre.echelle()), e)
+    fin
+
+    fonction moins(autre: Decimal) -> Decimal: retourner soi.plus(autre.oppose())
+
+    fonction fois(autre: Decimal) -> Decimal:
+        variable e = soi._echelle + autre.echelle()
+        si (e > MAX_ECHELLE):
+            lever ErreurDecimal(f"produit trop précis : {e} décimales (maximum {MAX_ECHELLE})")
+        fin
+        retourner Decimal(soi._unites * autre.unites(), e)
+    fin
+
+    /// Division **exacte**. Lève une erreur si le quotient n'a pas
+    /// d'écriture décimale finie (1 / 3) : pour un résultat arrondi,
+    /// utilisez `diviser_par(autre, decimales)`.
+    fonction divise(autre: Decimal) -> Decimal:
+        si (autre.est_nul()): lever ErreurDecimal("division par zéro")
+        variable signe = soi.signe() * autre.signe()
+        variable num = absolu(soi._unites)
+        variable den = absolu(autre.unites())
+        // a / b = (num * 10^(eb - ea + s)) / den, avec eb - ea + s >= 0.
+        variable s = maximum(0, soi._echelle - autre.echelle())
+        variable exposant = autre.echelle() - soi._echelle + s
+        tantque (num * puissance(10, exposant) % den != 0):
+            si (s >= MAX_ECHELLE):
+                lever ErreurDecimal(f"division non exacte : {soi.texte()} / {autre.texte()} (utilisez diviser_par)")
+            fin
+            s = s + 1
+            exposant = exposant + 1
+        fin
+        retourner Decimal(signe * division_entiere(num * puissance(10, exposant), den), s)
+    fin
+
+    fonction divise_par_reel(x: reel) -> Decimal:
+        retourner soi.diviser_par(Decimal.analyser(texte(x)), soi._echelle)
+    fin
+
+    /// Division arrondie (arrondi bancaire) à `decimales` chiffres.
+    fonction diviser_par(autre: Decimal, decimales: entier) -> Decimal:
+        si (autre.est_nul()): lever ErreurDecimal("division par zéro")
+        si (decimales < 0):
+            lever ErreurDecimal("nombre de décimales négatif")
+        fin
+        // a / b * 10^d = (num * 10^(eb - ea + d)) / den
+        variable signe = soi.signe() * autre.signe()
+        si (signe == 0): retourner Decimal(0, 0)
+        variable exposant = autre.echelle() - soi._echelle + decimales
+        variable num = absolu(soi._unites)
+        variable den = absolu(autre.unites())
+        si (exposant >= 0):
+            retourner Decimal(signe * Decimal._arrondir_bancaire(num * puissance(10, exposant), den), decimales)
+        fin
+        retourner Decimal(signe * Decimal._arrondir_bancaire(num, den * puissance(10, -exposant)), decimales)
+    fin
+
+    /// Arrondi bancaire (au pair le plus proche) : 0,125 → 0,12 ;
+    /// 0,135 → 0,14 ; 2,5 → 2 ; 3,5 → 4.
+    fonction arrondir(decimales: entier) -> Decimal:
+        si (decimales < 0):
+            lever ErreurDecimal("nombre de décimales négatif")
+        fin
+        si (soi._echelle <= decimales):
+            retourner soi._auchelle(decimales)
+        fin
+        retourner Decimal(Decimal._arrondir_bancaire(soi._unites, puissance(10, soi._echelle - decimales)), decimales)
+    fin
+
+    /// Troncature vers zéro, sans arrondi.
+    fonction tronquer(decimales: entier) -> Decimal:
+        si (decimales < 0):
+            lever ErreurDecimal("nombre de décimales négatif")
+        fin
+        si (soi._echelle <= decimales): retourner soi._auchelle(decimales)
+        retourner Decimal(division_entiere(soi._unites, puissance(10, soi._echelle - decimales)), decimales)
+    fin
+
+    /// Part de `soi` représentée par un taux en pourcentage, arrondie à
+    /// l'échelle de `soi`. `tva(18)` sur 10 000 vaut 1 800.
+    fonction pourcentage(taux: Decimal) -> Decimal:
+        // Au moins deux décimales : un pourcentage de montant garde les
+        // centimes, sinon 18 % de 35 625 FCFA perdrait 50 centimes.
+        retourner soi.fois(taux).diviser_par(Decimal(100), maximum(soi._echelle, 2))
+    fin
+
+    /// Montant hors taxe dont `soi` est le montant TTC.
+    fonction hors_taxe(taux: Decimal) -> Decimal:
+        retourner soi.diviser_par(Decimal(1).plus(taux.diviser_par(Decimal(100), 4)), maximum(soi._echelle, 2))
+    fin
+
+    // -- affichage --------------------------------------------------------
+    /// Forme canonique, séparateur décimal virgule : 1234,5.
+    fonction texte() -> texte:
+        variable negatif = soi._unites < 0
+        variable u = absolu(soi._unites)
+        si (soi._echelle == 0):
+            retourner (si negatif alors "-" sinon "") + texte(u)
+        fin
+        variable p = puissance(10, soi._echelle)
+        variable entiere = division_entiere(u, p)
+        variable decimale = u - entiere * p
+        retourner (si negatif alors "-" sinon "") + texte(entiere) + "," + remplir_gauche(texte(decimale), soi._echelle, "0")
+    fin
+
+    /// Montant formaté pour l'affichage : « 1 234,50 FCFA ». Les milliers
+    /// sont séparés par une espace ordinaire.
+    fonction formater(devise: texte = "", decimales: entier = 2) -> texte:
+        // `arrondir` ramène l'échelle à `decimales` au plus, mais la forme
+        // canonique ne conserve pas les zéros de droite : on calcule donc les
+        // chiffres à partir de (unités, échelle) sans forcer l'échelle.
+        variable valeur = soi.arrondir(decimales)
+        variable negatif = valeur.unites() < 0
+        variable p = puissance(10, decimales)
+        variable u = absolu(valeur.unites()) * puissance(10, decimales - valeur.echelle())
+        variable entiere = division_entiere(u, p)
+        variable decimale = u - entiere * p
+        variable resultat = Decimal._grouper(texte(entiere))
+        si (decimales > 0):
+            resultat = resultat + "," + remplir_gauche(texte(decimale), decimales, "0")
+        fin
+        si (negatif): resultat = "-" + resultat
+        si (nettoyer(devise) != ""): resultat = resultat + " " + devise
+        retourner resultat
+    fin
+
+    // -- helpers ----------------------------------------------------------
+    statique fonction _arrondir_bancaire(numerateur: entier, denominateur: entier) -> entier:
+        si (denominateur <= 0):
+            lever ErreurDecimal("dénominateur nul ou négatif")
+        fin
+        variable negatif = numerateur < 0
+        variable n = absolu(numerateur)
+        variable quotient = division_entiere(n, denominateur)
+        variable reste = n - quotient * denominateur
+        si (reste * 2 > denominateur):
+            quotient = quotient + 1
+        sinon si (reste * 2 == denominateur et quotient % 2 == 1):
+            quotient = quotient + 1
+        fin
+        si (negatif): retourner -quotient
+        retourner quotient
+    fin
+
+    /// Retire espaces, signes typographiques et symboles monétaires.
+    statique fonction _nettoyer_montant(t: texte) -> texte:
+        variable s = nettoyer(t)
+        pour blanc dans [" ", "\\u00a0", "\\u202f", "\\t"]:
+            s = remplacer(s, blanc, "")
+        fin
+        s = remplacer(s, "\\u2212", "-")
+        pour symbole dans ["FCFA", "XOF", "CFA", "€", "$", "£"]:
+            s = remplacer(s, symbole, "")
+        fin
+        retourner s
+    fin
+
+    /// Position du séparateur décimal, ou -1 s'il n'y en a pas : le texte ne
+    /// contient alors que des chiffres et des séparateurs de milliers.
+    ///
+    /// Règles (strictes : un montant ambigu est une erreur, pas une
+    /// interprétation silencieuse) :
+    /// - les deux séparateurs présents : le plus à droite est décimal, l'autre
+    ///   ne peut apparaître qu'au plus deux fois et uniquement comme milliers ;
+    /// - une virgule seule : décimale ;
+    /// - plusieurs virgules : milliers, mais chaque groupe fait 3 chiffres ;
+    /// - un point seul suivi de 3 chiffres (et d'autre chose que « 0 » avant) :
+    ///   milliers, sinon point décimal.
+    statique fonction _separateur_decimal(s: texte, virgules: entier, points: entier) -> entier:
+        si (virgules > 0 et points > 0):
+            variable dernier_point = Decimal._derniere(s, ".")
+            variable derniere_virgule = Decimal._derniere(s, ",")
+            si (derniere_virgule > dernier_point):
+                Decimal._exiger_milliers(tranche(s, 0, derniere_virgule), ".")
+                retourner derniere_virgule
+            fin
+            Decimal._exiger_milliers(tranche(s, 0, dernier_point), ",")
+            retourner dernier_point
+        fin
+        si (virgules == 1):
+            retourner position(s, ",")
+        fin
+        si (virgules > 1):
+            // Plusieurs virgules et aucun point : ce sont toutes des
+            // séparateurs de milliers (« 1,234,567 »).
+            Decimal._exiger_milliers(s, ",")
+            retourner -1
+        fin
+        si (points == 1):
+            variable i = position(s, ".")
+            variable apres = longueur(s) - i - 1
+            // Un point suivi de 3 chiffres après un préfixe de 1 à 3
+            // chiffres : groupement de milliers (« 1.250 » = 1 250).
+            // C'est irréversiblement ambigu avec un décimal à 3 chiffres
+            // (« 1.004 ») : la virgule est le séparateur non ambigu, et un
+            // montant à 3 décimales s'écrit avec une virgule.
+            si (apres == 3 et i > 0 et tranche(s, 0, i) != "0" et Decimal._est_groupe_milliers(tranche(s, 0, i))):
+                retourner -1
+            fin
+            retourner i
+        fin
+        si (points > 1):
+            // Plusieurs points et aucune virgule : tous des milliers.
+            Decimal._exiger_milliers(s, ".")
+            retourner -1
+        fin
+        retourner -1
+    fin
+
+    /// Vrai si `t` est un premier groupe de milliers plausible : de 1 à 3
+    /// chiffres (« 1 », « 42 », « 250 »). Distingue « 1.250 » (milliers) de
+    /// « 1.004 » (décimal) : 4 chiffres devant le point ne sont pas un groupe.
+    statique fonction _est_groupe_milliers(t: texte) -> booleen:
+        si (t == "" ou longueur(t) > 3): retourner faux
+        pour c dans t:
+            variable code_c = code(c)
+            si (code_c < 48 ou code_c > 57): retourner faux
+        fin
+        retourner vrai
+    fin
+
+    /// Vérifie qu'un texte de milliers a bien la forme « chiffres (sep 3
+    /// chiffres)* » : « 1.250.000 » passe, « 12,3 » est refusé.
+    statique fonction _exiger_milliers(t: texte, separateur: texte):
+        si (t == ""): retourner
+        variable groupes = decouper(t, separateur)
+        variable premier = groupes[0]
+        si (premier == "" ou longueur(premier) > 3):
+            lever ErreurDecimal(f"groupement de milliers invalide : « {t} »")
+        fin
+        Decimal._exiger_chiffres(premier, t)
+        variable i = 1
+        tantque (i < longueur(groupes)):
+            si (longueur(groupes[i]) != 3):
+                lever ErreurDecimal(f"groupement de milliers invalide : « {t} »")
+            fin
+            Decimal._exiger_chiffres(groupes[i], t)
+            i = i + 1
+        fin
+    fin
+
+    statique fonction _compter(t: texte, c: texte) -> entier:
+        variable total = 0
+        pour caractere_ dans t:
+            si (caractere_ == c): total = total + 1
+        fin
+        retourner total
+    fin
+
+    statique fonction _derniere(t: texte, c: texte) -> entier:
+        variable i = longueur(t) - 1
+        tantque (i >= 0):
+            si (tranche(t, i, i + 1) == c): retourner i
+            i = i - 1
+        fin
+        retourner -1
+    fin
+
+    statique fonction _exiger_chiffres(t: texte, origine: texte):
+        pour caractere_ dans t:
+            variable c = code(caractere_)
+            si (c < 48 ou c > 57):
+                lever ErreurDecimal(f"montant invalide : « {nettoyer(origine)} »")
+            fin
+        fin
+    fin
+
+    statique fonction _grouper(chiffres: texte) -> texte:
+        variable n = longueur(chiffres)
+        si (n <= 3): retourner chiffres
+        variable resultat = ""
+        variable i = 0
+        tantque (i < n):
+            si (i > 0 et (n - i) % 3 == 0): resultat = resultat + " "
+            resultat = resultat + tranche(chiffres, i, i + 1)
+            i = i + 1
+        fin
+        retourner resultat
+    fin
+
+    // -- utilitaires de liste ---------------------------------------------
+    /// Somme exacte d'une liste de montants.
+    statique fonction somme(valeurs: liste<Decimal>) -> Decimal:
+        variable total = Decimal(0)
+        pour v dans valeurs: total = total.plus(v)
+        retourner total
+    fin
+
+    /// Répartit `total` en `parts` parts égales sans perdre un centime :
+    /// les centimes restants vont aux premières parts. 10,00 en 3 →
+    /// [3,34 ; 3,33 ; 3,33]. La somme des parts égale toujours `total`
+    /// arrondi à `decimales`.
+    statique fonction repartir(total: Decimal, parts: entier, decimales: entier = 2) -> liste<Decimal>:
+        si (parts <= 0):
+            lever ErreurDecimal("il faut au moins une part")
+        fin
+        variable valeur = total.arrondir(decimales)
+        variable negatif = valeur.est_negatif()
+        // Unités exprimées à l'échelle demandée, sans dépendre de la forme
+        // canonique (qui efface les zéros de droite).
+        variable u = absolu(valeur.unites()) * puissance(10, decimales - valeur.echelle())
+        variable base = division_entiere(u, parts)
+        variable reste = u - base * parts
+        variable resultat: liste<Decimal> = []
+        variable i = 0
+        tantque (i < parts):
+            variable u_part = base
+            si (i < reste): u_part = base + 1
+            si (negatif): u_part = -u_part
+            ajouter(resultat, Decimal(u_part, decimales))
+            i = i + 1
+        fin
+        retourner resultat
+    fin
+fin
