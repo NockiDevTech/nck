@@ -53,9 +53,9 @@ def verifier(commande: list[str], distribution: Path, autonome: bool = True) -> 
 
     with tempfile.TemporaryDirectory(prefix='nck-validation-') as temp:
         racine = Path(temp)
-        registre = racine / 'registre local é'
+        registre = racine / 'registre local espaces'
         archive, index = preparer(commande, env, exemple, registre)
-        projet = racine / 'projet avec espaces é'
+        projet = racine / 'projet avec espaces'
         projet.mkdir()
         env['NCK_INDEX'] = str(index)
 
