@@ -17,7 +17,13 @@ jobs:
         # compiler (chemins, séparateurs, encodage de la console).
         os: [ubuntu-latest, windows-latest]
     steps:
+      # `fetch-depth: 0` + pas de filtre : le checkout doit être **complet**
+      # (l'activation du filtre de blobs sur le dépôt faisait arriver un
+      # `exemples/` partiel sur le runner, sans que l'étape échoue).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: ""
       - uses: dtolnay/rust-toolchain@stable
       # Diagnostic temporaire : l'état du checkout avant les tests (le dossier
       # `exemples/` n'a pas le même contenu sur le runner qu'en local).
