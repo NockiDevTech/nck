@@ -687,3 +687,42 @@ fn executer(source: &str) -> (String, String, i64) {
         sortie.status.code().unwrap_or(-1) as i64,
     )
 }
+
+/// **Régression P8** — un corps de fonction déclaré dans un **module** doit être
+/// exécuté avec les annotations de ce module, pas avec celles du principal.
+///
+/// Les annotations sont indexées par `(ligne, colonne)` : quand un module et le
+/// principal ont tous deux un appel à la même position, la table du principal
+/// répondait à la place de celle du module. Le programme du tutoriel
+/// (`docs/tutoriel/tutoriel.md`, section 9) échouait donc :
+/// `'inconnu' n'est pas une fonction (c'est un classe)`, alors que le moteur
+/// Python affichait `pain`.
+#[test]
+fn fonction_de_module_lue_avec_les_annotations_du_module() {
+    let dossier = std::env::temp_dir().join(format!("nck-regression-module-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dossier);
+    std::fs::create_dir_all(&dossier).expect("dossier de test");
+    std::fs::write(
+        dossier.join("taches.nck"),
+        "classe Tache:\n    titre: texte\n    priorite: entier = 1\nfin\n\n\
+         fonction creer(titre: texte) -> Tache: retourner Tache(titre)\n",
+    )
+    .expect("module");
+    std::fs::write(
+        dossier.join("principal.nck"),
+        "depuis \"taches.nck\" importer Tache, creer\nvariable t = creer(\"pain\")\necrire(t.titre)\n",
+    )
+    .expect("principal");
+    let sortie = std::process::Command::new(env!("CARGO_BIN_EXE_nck-exec"))
+        .arg(dossier.join("principal.nck"))
+        .output()
+        .expect("exécution du binaire");
+    let _ = std::fs::remove_dir_all(&dossier);
+    assert_eq!(
+        String::from_utf8_lossy(&sortie.stdout),
+        "pain\n",
+        "stderr : {}",
+        String::from_utf8_lossy(&sortie.stderr)
+    );
+    assert_eq!(sortie.status.code(), Some(0));
+}

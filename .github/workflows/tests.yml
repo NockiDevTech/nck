@@ -28,6 +28,14 @@ jobs:
         with:
           name: sortie-tests-${{ matrix.os }}
           path: sortie-tests.txt
+      - name: Échecs dans le résumé
+        if: failure()
+        shell: bash
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          grep -E "^(test .* FAILED|failures:|---- |thread)" -A 6 sortie-tests.txt | head -200 >> "$GITHUB_STEP_SUMMARY" || true
+          tail -40 sortie-tests.txt >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
       - name: Avertissements interdits
         run: cargo build --manifest-path moteur/Cargo.toml --release
       - uses: actions/setup-python@v5

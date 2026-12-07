@@ -5,10 +5,17 @@ Le module natif `gui` apporte un premier ensemble de fenêtres et de contrôles 
 L'exécutable ou Python doit toutefois inclure Tkinter, et l'application doit être lancée
 dans une session de bureau graphique.
 
-Importer `gui` et exécuter `nck verifier` ne crée aucune fenêtre : le module graphique
-est chargé seulement lorsqu'une fonction graphique est appelée. Les exemples de cette
-page sont donc vérifiés par la documentation, mais ne sont pas lancés automatiquement
-sans écran graphique.
+> **État après le portage Rust (P8)** : le module `gui` n'est **pas encore
+> porté** (paquet P7, reporté par décision explicite). Le moteur Rust répond
+> donc `le module natif 'gui' n'est pas disponible` pour tout programme qui
+> l'importe. Les exemples de cette page décrivent l'API de référence
+> (moteur Python v0.14) et sont **exclus** de la vérification automatique
+> (`outils/verifier_doc.py`) tant que P7 n'est pas rouvert.
+
+Avec le moteur Python, importer `gui` et exécuter `nck verifier` ne crée aucune
+fenêtre : le module graphique est chargé seulement lorsqu'une fonction graphique
+est appelée. Les exemples de cette page n'étaient pas lancés automatiquement sans
+écran graphique.
 
 ## Première fenêtre
 

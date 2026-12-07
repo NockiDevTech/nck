@@ -2,17 +2,17 @@
 
     python outils/verifier_doc.py [docs/]
 
-**Moteur** : le binaire natif (`moteur/target/release/nck`, ou `debug`, ou
-`$NCK_BIN`). Depuis P8, la documentation est vérifiée par le moteur Rust — le
-même que celui que reçoit l'utilisateur — et non plus par `python -m nck`.
-Tant que le moteur Python existe encore, il sert de repli et un avertissement
-le signale : une divergence entre les deux serait ainsi visible.
+**Moteur** : le binaire natif (`$NCK_BIN`, `moteur/target/release/nck`, ou
+`debug`, ou `nck` du `PATH`). Depuis P8, la documentation est vérifiée par le
+même moteur que celui que reçoit l'utilisateur ; il n'y a plus de repli Python
+et son absence est une erreur.
 
 Un bloc dont la ligne d'ouverture contient `title="x.nck"` est écrit sous ce nom (utile pour les modules).
 Un bloc contenant le marqueur `// erreur attendue` doit échouer à la vérification.
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,27 +21,33 @@ RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def commande_nck() -> list[str]:
-    """Le préfixe de commande du moteur : binaire natif, sinon Python.
+    """Le préfixe de commande du moteur : **le binaire natif**, jamais Python.
 
-    Le binaire est cherché dans l'ordre : `$NCK_BIN`, `target/release/nck`,
-    `target/debug/nck`. Construire d'abord : `cargo build --release` dans
-    `moteur/`.
+    Cherché dans l'ordre : `$NCK_BIN`, `moteur/target/release/nck`,
+    `moteur/target/debug/nck`, puis `nck` du `PATH`. Le moteur Python n'existe
+    plus depuis P8 : sans binaire, la vérification est impossible et le script
+    le dit (code 2) au lieu de masquer l'absence par un repli.
     """
+    noms = ["nck.exe", "nck"] if os.name == "nt" else ["nck", "nck"]
     choisi = os.environ.get("NCK_BIN")
     candidats = [choisi] if choisi else []
-    candidats += [
-        os.path.join(RACINE, "moteur", "target", "release", "nck"),
-        os.path.join(RACINE, "moteur", "target", "debug", "nck"),
-    ]
+    for nom in noms:
+        candidats.append(os.path.join(RACINE, "moteur", "target", "release", nom))
+        candidats.append(os.path.join(RACINE, "moteur", "target", "debug", nom))
     for candidat in candidats:
         if candidat and os.path.isfile(candidat) and os.access(candidat, os.X_OK):
             return [candidat]
-    print("avertissement : binaire `nck` absent, repli sur `python -m nck`",
-          file=sys.stderr)
-    print("  (construire : cd moteur && cargo build --release)", file=sys.stderr)
-    return [sys.executable, "-m", "nck"]
-# LANGAGE.md est la référence condensée : ses extraits sont volontairement fragmentaires (ex. une ligne `pour` sans corps).
-EXCLUS = {"LANGAGE.md"}
+    chemin = shutil.which("nck")
+    if chemin:
+        return [chemin]
+    print("erreur : binaire `nck` introuvable ; construisez-le d'abord :", file=sys.stderr)
+    print("  cargo build --release --manifest-path moteur/Cargo.toml --bin nck", file=sys.stderr)
+    sys.exit(2)
+# LANGAGE.md est la référence condensée : ses extraits sont volontairement
+# fragmentaires (ex. une ligne `pour` sans corps).
+# GUI.md décrit l'API du module `gui`, pas encore porté (paquet P7 reporté) :
+# le moteur Rust refuse l'import, et la page le dit.
+EXCLUS = {"LANGAGE.md", "GUI.md"}
 BLOC = re.compile(r"^```nck([^\n]*)\n(.*?)^```", re.S | re.M)
 
 

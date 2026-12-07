@@ -189,6 +189,15 @@ pub struct FonctionUser {
     pub a_retour: bool,
     /// `classe.parent` à la définition : lie `parent` dans les méthodes.
     pub classe_parent: Option<Rc<ClasseNck>>,
+    /// **Annotations du fichier de définition** (P8) : le corps d'une fonction
+    /// d'un module doit être lu avec la table de **son** fichier. Python lie
+    /// cela autrement — `fabrique_fonction` compile le corps avec
+    /// l'interpréteur qui définit la fonction, donc les attributs sont posés
+    /// sur les nœuds du programme du module ; ici la table est latérale et
+    /// indexée par `(ligne, colonne)`, sans le fichier.
+    pub annotations: Annotations,
+    /// Fichier de définition : les erreurs du corps le nomment.
+    pub fichier: String,
 }
 
 impl fmt::Debug for FonctionUser {
@@ -276,6 +285,27 @@ impl Interpreteur {
     /// Sous-interpréteur d'un module (Python : `Interpreteur(m.chemin,
     /// limite, chargeur, base_env)` dans `i_Importer`) : partage tout, garde
     /// son propre compteur de récursion et sa portée globale.
+    /// Copie de travail **sans nouvelle portée** : même état, mêmes portées
+    /// (`global_env`, `base_env`), mais le fichier et les annotations du corps
+    /// qu'on va exécuter (voir [`FonctionUser::annotations`]).
+    fn vue(&self, fichier: &str, annotations: Annotations) -> Interpreteur {
+        Interpreteur {
+            fichier: fichier.to_string(),
+            limite_recursion: self.limite_recursion,
+            arguments: self.arguments.clone(),
+            annotations,
+            etat: self.etat.clone(),
+            base_env: self.base_env.clone(),
+            global_env: self.global_env.clone(),
+            classe_erreur: self.classe_erreur.clone(),
+            modules_executes: self.modules_executes.clone(),
+            modules: RefCell::new(self.modules.borrow().clone()),
+            profondeur: self.profondeur.clone(),
+            sortie: self.sortie.clone(),
+            signal_attendu: RefCell::new(None),
+        }
+    }
+
     fn sous(
         &self,
         fichier: &str,
@@ -1372,6 +1402,8 @@ impl Interpreteur {
         // `classe_parent` est le parent **déclaré** de la classe en cours.
         let classe_parent = if methode { classe.cloned() } else { None };
         let utilisateur = Rc::new(FonctionUser {
+            annotations: self.annotations.clone(),
+            fichier: self.fichier.clone(),
             decl: Rc::new(DeclFonction {
                 nom: f.nom.clone(),
                 parametres: f.parametres.clone(),
@@ -3276,8 +3308,13 @@ impl Interpreteur {
         }
         self.profondeur.set(self.profondeur.get() + 1);
         let corps = decl.corps.clone();
+        // Le corps est **lu avec les annotations de son fichier** (celui où la
+        // fonction a été définie) : un module et son principal peuvent avoir
+        // des nœuds à la même position. Python obtient le même effet en
+        // compilant le corps avec l'interpréteur du module.
+        let interne = self.vue(&utilisateur.fichier, utilisateur.annotations.clone());
         let resultat = match corps {
-            Some(bloc) => match self.executer_bloc(&bloc.instructions, &env) {
+            Some(bloc) => match interne.executer_bloc(&bloc.instructions, &env) {
                 Ok(()) => Valeur::Nul,
                 Err(Echec::Signal(Signal::Retour(valeur))) => valeur,
                 Err(autre) => {
