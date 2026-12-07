@@ -38,7 +38,11 @@ jobs:
       - name: Vérifier l'exécutable et les paquets hors du dépôt
         shell: bash
         run: |
-          python installateur/verifier_autonome.py "dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}"
+          PY="$(command -v python)"
+          "$PY" -u -m trace --trace installateur/verifier_autonome.py "dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}" > trace.txt 2>&1
+          echo "::error::CODE=$? TAILLE=$(wc -c < trace.txt)"
+          tail -25 trace.txt | sed 's/^/::error::TRACE /'
+          exit 1
       - name: Installateur Windows (Inno Setup)
         if: runner.os == 'Windows'
         shell: pwsh
