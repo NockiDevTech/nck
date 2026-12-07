@@ -19,7 +19,7 @@ fonction egal_txt(obtenu: texte, attendu: texte):
     total = total + 1
     si (obtenu != attendu):
         echecs = echecs + 1
-        ecrire(f"  ÉCHEC : attendu « {attendu} », obtenu « {obtenu} »")
+        ecrire(f"  ÉCHEC test {total} : attendu « {attendu} », obtenu « {obtenu} »")
     fin
 fin
 
@@ -164,6 +164,17 @@ egal_bool(Decimal(1) != Decimal(2), vrai)
 egal_bool(Decimal(1) == Decimal.analyser("1.00"), vrai)
 egal_bool(Decimal(1) == Decimal(2), faux)
 egal_txt(texte(trier([Decimal(3), Decimal.analyser("1.5"), Decimal(2)])), "[1,5, 2, 3]")
+// Comparaisons entre échelles différentes : celles que `inferieur` doit
+// trancher sans division entière (qui plancherait sur les négatifs).
+egal_bool(Decimal(1).inferieur(Decimal.analyser("1.5")), vrai)
+egal_bool(Decimal.analyser("1.5").inferieur(Decimal(1)), faux)
+egal_bool(Decimal(1).inferieur(Decimal.analyser("1,25")), vrai)
+egal_bool(Decimal(0).inferieur(Decimal.analyser("0.001")), vrai)
+egal_bool(Decimal(0).inferieur(Decimal.analyser("-0.001")), faux)
+egal_bool(Decimal(-1).inferieur(Decimal.analyser("-0.5")), vrai)
+egal_bool(Decimal(-1).inferieur(Decimal(1)), vrai)
+egal_bool(Decimal.analyser("1000000").inferieur(Decimal(1)), faux)
+egal_bool(Decimal(2) == Decimal.analyser("2,000"), vrai)
 egal_bool(contient([Decimal(1), Decimal(2)], Decimal(2)), vrai)
 egal_bool(contient([Decimal(1), Decimal(2)], Decimal(3)), faux)
 

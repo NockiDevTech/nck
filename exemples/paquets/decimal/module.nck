@@ -85,10 +85,11 @@ classe Decimal:
     /// Séparateur décimal : la virgule, ou le point. Si les deux apparaissent,
     /// le plus à droite est décimal et l'autre sépare les milliers.
     ///
-    /// Un point unique suivi de trois chiffres, après un préfixe de 1 à 3
-    /// chiffres, est un séparateur de milliers : « 1.250 » vaut 1 250. C'est
-    /// irréversiblement ambigu avec un décimal à trois chiffres ; pour un
-    /// montant à trois décimales, utilisez la virgule (« 1,004 »).
+    /// Règle : une **virgule seule** est toujours décimale (« 1,50 » → 1,5).
+    /// Un **point seul suivi de 3 chiffres** après un préfixe de 1 à 3
+    /// chiffres est un groupement de milliers (« 1.250 » → 1 250) : c'est
+    /// irréversiblement ambigu avec « 1.004 », donc un montant à trois
+    /// décimales s'écrit avec une virgule (« 1,004 »).
     statique fonction analyser(t: texte) -> Decimal:
         variable s = Decimal._nettoyer_montant(t)
         variable negatif = faux
@@ -142,14 +143,19 @@ classe Decimal:
     fin
 
     // -- comparaisons -----------------------------------------------------
+    /// Égalité : aucune division, seulement des multiplications exactes
+    /// jusqu'à l'échelle commune. (La division entière plancherait sur les
+    /// négatifs et fausserait le résultat.)
     fonction egal(autre: Decimal) -> booleen:
         variable e = soi._exposant_commun(autre)
         retourner soi._unites * puissance(10, e - soi._echelle) == autre.unites() * puissance(10, e - autre.echelle())
     fin
 
+    /// `soi < autre`, par différence exacte : `soi - autre < 0`. La soustraction
+    /// est celle de `plus` (multiplications seulement), donc aucun arrondi ni
+    /// division n'intervient, et le signe est fiable pour toutes les échelles.
     fonction inferieur(autre: Decimal) -> booleen:
-        variable e = soi._exposant_commun(autre)
-        retourner soi._unites * puissance(10, e - soi._echelle) < autre.unites() * puissance(10, e - autre.echelle())
+        retourner soi.moins(autre).est_negatif()
     fin
 
     fonction superieur(autre: Decimal) -> booleen: retourner autre.inferieur(soi)
@@ -327,40 +333,39 @@ classe Decimal:
     /// - un point seul suivi de 3 chiffres (et d'autre chose que « 0 » avant) :
     ///   milliers, sinon point décimal.
     statique fonction _separateur_decimal(s: texte, virgules: entier, points: entier) -> entier:
-        si (virgules > 0 et points > 0):
-            variable dernier_point = Decimal._derniere(s, ".")
-            variable derniere_virgule = Decimal._derniere(s, ",")
-            si (derniere_virgule > dernier_point):
-                Decimal._exiger_milliers(tranche(s, 0, derniere_virgule), ".")
-                retourner derniere_virgule
-            fin
-            Decimal._exiger_milliers(tranche(s, 0, dernier_point), ",")
-            retourner dernier_point
-        fin
-        si (virgules == 1):
+        si (virgules == 1 et points == 0):
+            // Une virgule seule est le séparateur décimal non ambigu.
             retourner position(s, ",")
         fin
-        si (virgules > 1):
-            // Plusieurs virgules et aucun point : ce sont toutes des
-            // séparateurs de milliers (« 1,234,567 »).
-            Decimal._exiger_milliers(s, ",")
-            retourner -1
-        fin
-        si (points == 1):
+        si (points == 1 et virgules == 0):
             variable i = position(s, ".")
             variable apres = longueur(s) - i - 1
-            // Un point suivi de 3 chiffres après un préfixe de 1 à 3
-            // chiffres : groupement de milliers (« 1.250 » = 1 250).
-            // C'est irréversiblement ambigu avec un décimal à 3 chiffres
-            // (« 1.004 ») : la virgule est le séparateur non ambigu, et un
-            // montant à 3 décimales s'écrit avec une virgule.
+            // Un point suivi d'exactement 3 chiffres, après un préfixe de 1 à
+            // 3 chiffres, est un groupement de milliers : « 1.250 » = 1 250.
+            // C'est irréversiblement ambigu avec « 1.004 » (ou « 2.000 ») ;
+            // pour trois décimales, la virgule lève l'ambiguïté.
+            // Exception : « 0.125 » — un zéro seul devant le point est
+            // toujours un point décimal.
             si (apres == 3 et i > 0 et tranche(s, 0, i) != "0" et Decimal._est_groupe_milliers(tranche(s, 0, i))):
                 retourner -1
             fin
             retourner i
         fin
+        // Les deux séparateurs présents, ou plusieurs occurrences : le plus à
+        // droite est décimal, l'autre groupe les milliers.
+        si (virgules > 0 et points > 0):
+            si (Decimal._derniere(s, ",") > Decimal._derniere(s, ".")):
+                Decimal._exiger_milliers(tranche(s, 0, Decimal._derniere(s, ",")), ".")
+                retourner Decimal._derniere(s, ",")
+            fin
+            Decimal._exiger_milliers(tranche(s, 0, Decimal._derniere(s, ".")), ",")
+            retourner Decimal._derniere(s, ".")
+        fin
+        si (virgules > 1):
+            Decimal._exiger_milliers(s, ",")
+            retourner -1
+        fin
         si (points > 1):
-            // Plusieurs points et aucune virgule : tous des milliers.
             Decimal._exiger_milliers(s, ".")
             retourner -1
         fin
