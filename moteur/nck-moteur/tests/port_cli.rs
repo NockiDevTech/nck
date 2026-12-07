@@ -74,11 +74,19 @@ fn jouer(cas: &Cas, dossier: &std::path::Path) -> (String, String, i64) {
 #[test]
 fn parite_cli() {
     // Les cas citent des chemins relatifs au **dépôt** (`exemples/…`) : le
-    // test tourne depuis `nck-moteur/`, d'où remonter de deux niveaux.
+    // dossier de travail doit donc être la **racine** du dépôt (deux niveaux
+    // au-dessus de `moteur/nck-moteur/`). L'assertion ci-dessous le vérifie :
+    // sans elle, un écart de niveau se traduit par des dizaines d'échecs de
+    // chemin, difficiles à lire.
     let dossier = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
         .expect("racine du dépôt");
+    assert!(
+        dossier.join("exemples").is_dir(),
+        "racine du dépôt inattendue : {}",
+        dossier.display()
+    );
     let mut ecarte = Vec::new();
     for cas in CAS.iter() {
         let (stdout, stderr, code) = jouer(cas, &dossier);
