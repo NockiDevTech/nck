@@ -44,11 +44,15 @@ nck installer decimal --index https://exemple.org/nck/index.json
 monétaires (`€`, `$`, `£`, `FCFA`, `XOF`, `CFA`), la virgule ou le point comme
 séparateur décimal, et les séparateurs de milliers.
 
-!!! warning "Ambiguïté assumée"
-    Un point suivi de trois chiffres après un préfixe de 1 à 3 chiffres est lu
-    comme un **séparateur de milliers** : `"1.250"` vaut **1 250**.
-    C'est irréversiblement ambigu avec un décimal à trois chiffres ; pour un
-    montant à trois décimales, utilisez la virgule : `"1,004"`.
+!!! warning "Règle des séparateurs — et une ambiguïté assumée"
+    - **Une virgule seule est toujours décimale** : `"1,50"` vaut 1,5.
+    - Un **point suivi de trois chiffres**, après un préfixe de 1 à 3 chiffres,
+      sépare les milliers : `"1.250"` vaut **1 250**.
+    - Exception : `"0.125"` est décimal (un zéro seul devant le point).
+
+    Conséquence assumée : `"2.000"` vaut **2 000**, pas 2. C'est
+    irréversiblement ambigu avec un montant à trois décimales ; **pour trois
+    décimales, écrivez une virgule** : `"2,000"` vaut 2.
 
 ### Calculer
 
@@ -105,11 +109,15 @@ Une division par zéro, une échelle négative, un montant illisible ou un produ
 trop précis (> 28 décimales) lèvent une `ErreurDecimal`, jamais une valeur
 silencieusement fausse.
 
+Le module est validé en CI sur les deux moteurs (`moteur/nck-moteur/tests/paquet_decimal.rs`) :
+la suite tourne sur le binaire `nck` réel, sous Linux **et** Windows, et le
+manifeste est vérifié par le validateur du gestionnaire de paquets.
+
 ## Tests
 
 ```bash
 nck verifier tests.nck     # types
-nck tests.nck              # 104 assertions → « 104 tests, 0 échec(s) »
+nck tests.nck              # 113 assertions → « 113 tests, 0 échec(s) »
 nck demo.nck               # une facture complète, commentée
 ```
 
