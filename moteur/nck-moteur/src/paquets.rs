@@ -3086,10 +3086,22 @@ mod tests_zip {
                     // Windows écrit `C:\tmp\…` (et le message de `io::Error`
                     // suit la plateforme) : on neutralise le préfixe du dossier
                     // temporaire avant de comparer.
+                    // 1. le dossier temporaire (dans les deux écritures) ; 2. le
+                    // séparateur, que Windows inverse ; 3. le texte d'une erreur
+                    // système, qui appartient à la plateforme (`[Errno 2] No such
+                    // file…` sous Unix). Le reste — la partie que le moteur
+                    // décide — doit rester identique.
                     let normalise = |texte: &str| {
-                        texte
+                        let mut texte = texte
                             .replace(&temporaire_texte, "<TMP>")
                             .replace(&temporaire_texte.replace('/', "\\"), "<TMP>")
+                            .replace('\\', "/");
+                        if let Some(position) = texte.find(" : [Errno") {
+                            texte.truncate(position);
+                        } else if let Some(position) = texte.find(" : Le fichier spécifié est introuvable") {
+                            texte.truncate(position);
+                        }
+                        texte
                     };
                     let obtenu = normalise(&erreur.message);
                     let voulu = normalise(attendu);
@@ -3097,12 +3109,7 @@ mod tests_zip {
                     // (`[Errno 2] No such file…` sous Unix, autre message sous
                     // Windows) : on compare alors le préfixe stable, qui porte
                     // le chemin et l'intention.
-                    if voulu.contains("[Errno 2]") {
-                        let prefixe = voulu.split(" : [Errno 2]").next().unwrap_or(&voulu);
-                        if !obtenu.starts_with(prefixe) {
-                            return Err(format!("{nom} : « {obtenu} » doit commencer par « {prefixe} »"));
-                        }
-                    } else if obtenu != voulu {
+                    if obtenu != voulu {
                         return Err(format!("{nom} : obtenu « {obtenu} » / attendu « {voulu} » (chemin : {temporaire_texte})"));
                     }
                 }
