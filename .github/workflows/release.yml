@@ -40,12 +40,11 @@ jobs:
         run: |
           echo "::error::DEBUT"
           PY="$(command -v python)"
-          # La sortie va directement dans un fichier : si le processus meurt
-          # (ou emporte le shell), le fichier survit. On l'affiche ensuite.
+          export VERIFIER_ETAPE=1
           "$PY" -u installateur/verifier_autonome.py "dist/nck/nck.exe" > valide.txt 2>&1
           code=$?
           echo "::error::CODE=$code"
-          head -12 valide.txt | while IFS= read -r l; do echo "::error::LIG ${l}"; done
+          head -6 valide.txt | sed 's/^/::error::L /'
           echo "::error::FIN"
           exit 0
       - name: Installateur Windows (Inno Setup)
