@@ -880,6 +880,15 @@ fn schema_de(texte: &str) -> Option<String> {
     if avant.is_empty() {
         return None;
     }
+    // **Windows** : `C:\projet\index.json` est un chemin, pas un schéma « c »
+    // (le Python le disait deja : `if not base ... and Path(valeur).is_absolute()`).
+    // Sans cette garde, un chemin absolu etait classe « schéma inconnu » et
+    // l'index local devenait inaccessible.
+    if avant.len() == 1 && avant.as_bytes()[0].is_ascii_alphabetic() {
+        // Un lecteur n'existe que sous Windows ; ailleurs `c:…` est bien un
+        // schéma inconnu, que l'appelant refusera avec un message adapte.
+        return None;
+    }
     let valide = avant.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
         && avant
             .chars()
@@ -900,6 +909,9 @@ impl Adresse {
         if base_locale && chemin.is_absolute() {
             return Adresse::Fichier(absolutiser(valeur));
         }
+        // Un chemin Windows absolu (`C:/…`) est absolu sur cette plateforme et
+        // tombe dans la branche ci-dessus ; sur les autres, il n'a pas de sens
+        // et reste traité comme une adresse relative.
         if let Some(schema) = schema_de(valeur) {
             return match schema.as_str() {
                 "file" => Adresse::Fichier(chemin_de_file(valeur)),
@@ -3595,5 +3607,50 @@ mod tests_preparation {
         let base = std::env::temp_dir().join("nck-absolu-test");
         let imbrique = base.join("a").join("b").join("..").join("c");
         assert_eq!(absolu(&imbrique), absolu(&base.join("a").join("c")));
+    }
+}
+
+#[cfg(test)]
+mod tests_adresses {
+    use super::{chemin_de_file, schema_de};
+
+    /// Une lettre de lecteur n'est **pas** un schéma d'URL.
+    ///
+    /// Le moteur Python portait cette garde (`if not base ... and
+    /// `Path(valeur).is_absolute()`). Sans elle, `NCK_INDEX=C:\\projet\\index.json`
+    /// était lu comme le schéma « c » et l'index local devenait introuvable —
+    /// c'est exactement ce qui faisait échouer la validation Windows.
+    #[test]
+    fn lettre_de_lecteur_n_est_pas_un_schema() {
+        assert_eq!(schema_de("C:\\projet\\index.json"), None);
+        assert_eq!(schema_de("c:/projet/index.json"), None);
+        assert_eq!(
+            schema_de("https://exemple.test/index.json"),
+            Some("https".to_string())
+        );
+        assert_eq!(schema_de("ftp://exemple.test/x"), Some("ftp".to_string()));
+        // Un chemin POSIX n'a pas de schéma.
+        assert_eq!(schema_de("/projet/index.json"), None);
+    }
+
+    /// `file:///C:/...` doit rendre un chemin Windows natif.
+    #[cfg(windows)]
+    #[test]
+    fn file_avec_lettre_de_lecteur() {
+        assert_eq!(
+            chemin_de_file("file:///C:/projet/index.json"),
+            "C:/projet/index.json"
+        );
+        assert_eq!(
+            chemin_de_file("file:///C:/projet%20vide/x.json"),
+            "C:/projet vide/x.json"
+        );
+    }
+
+    /// Sur Unix, `file:///tmp/x` reste absolu.
+    #[cfg(unix)]
+    #[test]
+    fn file_posix_absolu() {
+        assert_eq!(chemin_de_file("file:///tmp/index.json"), "/tmp/index.json");
     }
 }
