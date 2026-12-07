@@ -4,18 +4,18 @@
 //! arbre syntaxique (nœuds, champs, positions), même espèce d'erreur, même
 //! message (octet pour octet), même position.
 //!
-//! Les attendus ne sont pas écrits à la main : `outils/fix_parseur.py` les
+//! Les attendus ne sont pas écrits à la main : ``outils/fix_parseur.py` (supprimé en P8)` les
 //! extrait du parseur de référence et les sérialise dans
 //! `cas_parseur/attendus.rs` (19 programmes valides, 47 erreurs de syntaxe).
 //! Ce test soumet ces sources au parseur Rust et compare.
 //!
 //! Le corpus **complet** (exemples, cas des autres paquets) est comparé en
-//! continu par `outils/parity_parseur.py`, qui passe par le binaire
+//! continu par ``outils/parity_parseur.py` (supprimé en P8)`, qui passe par le binaire
 //! `nck-arbre` (dump JSON de l'AST) :
 //!
 //! ```text
 //! cargo test --test port_parseur
-//! python3 outils/parity_parseur.py
+//! python3 `outils/parity_parseur.py` (supprimé en P8)
 //! ```
 
 #[path = "cas_parseur/attendus.rs"]

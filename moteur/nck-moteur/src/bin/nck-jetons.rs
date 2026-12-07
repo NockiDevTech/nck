@@ -1,6 +1,6 @@
 //! Utilitaire de développement : dédump les jetons d'un fichier `.nck` en JSON.
 //!
-//! Format produit à l'identique par le dumper Python de `outils/parity_lexeur.py`,
+//! Format produit à l'identique par le dumper Python de ``outils/parity_lexeur.py` (supprimé en P8)`,
 //! pour comparer les deux lexers en live :
 //!
 //! ```text

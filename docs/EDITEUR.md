@@ -27,14 +27,16 @@ de l'éditeur. Il n'y a **aucune dépendance npm** à installer.
 
 ### 1. Rendre la commande `nck` disponible
 
-L'extension cherche d'abord l'exécutable `nck` dans le PATH (installé par l'installateur), puis `python -m nck`. Au choix :
+L'extension cherche l'exécutable `nck` dans le PATH (installé par l'installateur).
+Depuis P8, le moteur est un binaire natif : il n'y a plus de `python -m nck`.
 
 ```bash
-cd nck            # le dépôt
-pip install -e .  # recommandé : la commande `nck` et le module sont installés
+cd nck/moteur
+cargo build --release            # → moteur/target/release/nck
 ```
 
-ou, sans installer, indiquez le dossier du dépôt dans le réglage `nck.dossierNck` (voir plus bas).
+Puis ajoutez `moteur/target/release` au PATH, ou renseignez le chemin du binaire
+dans `nck.commande` (voir plus bas).
 
 ### 2. Installer l'extension
 
@@ -56,16 +58,15 @@ Puis redémarrez VS Code (ou `Ctrl+Shift+P` → *Developer: Reload Window*) et o
 
 | Réglage | Rôle | Exemple |
 |---|---|---|
-| `nck.commande` | chemin de l'exécutable `nck` (vide = détection dans le PATH, sinon `python -m nck`) | `C:\Program Files\NCK\nck.exe` |
-| `nck.python` | commande Python à utiliser quand `nck` n'est pas dans le PATH | `python3`, `python`, `C:\Python312\python.exe`, `.venv/bin/python` |
-| `nck.dossierNck` | dossier du dépôt si `nck` n'est pas installé avec pip | `/home/moi/projets/nck` |
+| `nck.commande` | chemin de l'exécutable `nck` (vide = détection dans le PATH) | `C:\Program Files\NCK\nck.exe` |
+| `nck.dossierNck` | dossier du binaire, ajouté au PATH du serveur | `/home/moi/projets/nck/moteur/target/release` |
 
 ## En cas de problème
 
 - Ouvrez le panneau *Affichage → Sortie* et choisissez **NCK** : les messages du serveur y sont affichés.
-- Testez le serveur à la main : `python3 -m nck serveur` puis tapez
+- Testez le serveur à la main : `nck serveur` puis tapez
   `{"id":1,"methode":"analyser","fichier":"t.nck","texte":"ecrire(1 +)"}` et Entrée → une réponse JSON doit s'afficher.
-- « No module named nck » : installez NCK avec l'installateur, ou le paquet (`pip install -e .`), ou remplissez `nck.dossierNck`.
+- « Exécutable `nck` introuvable » : installez NCK avec l'installateur, mettez le binaire dans le PATH, ou renseignez `nck.commande`.
 - Pour savoir quelle commande l'extension a choisie : première ligne « Démarrage : … » du panneau Sortie NCK.
 
 - **L'icône `.nck` n'apparaît pas** : VS Code ≥ 1.76 est nécessaire, et le thème d'icônes actif doit laisser la place aux icônes de langage. Le thème par défaut (*Seti*) et *Minimal* le font ; certains thèmes tiers (ex. *Material Icon Theme*) imposent leurs propres icônes — passez par *Fichier → Préférences → Thème d'icônes de fichier* pour en choisir un autre. Après installation ou mise à jour de l'extension, rechargez la fenêtre (`Ctrl+Shift+P` → *Recharger la fenêtre*).

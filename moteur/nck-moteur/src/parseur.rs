@@ -10,13 +10,13 @@
 //! - Erreurs : `ErreurNck::syntaxe(...)` — jamais `Lexicale` (celle-ci reste au
 //!   lexer).
 //!
-//! ## Attributs dynamiques non reproduits
+//! ## Attributs de position (`position_nom`, `position_nom2`)
 //!
-//! `parseur.py` pose sur les nœuds trois attributs qui n'existent pas dans
-//! l'AST gelé de `arbre.rs` (règle R4) : `position_nom`, `position_nom2` et
-//! `ligne_fin`. Le vérificateur (P2) retombe déjà sur `(ligne, colonne)` pour
-//! eux ; la seule perte est la position fine dans les enregistrements
-//! d'éditeur (P6).
+//! `parseur.py` pose `position_nom` (six nœuds) et `position_nom2` (`Pour` à
+//! deux variables) dynamiquement. Depuis P6 ce sont des champs **additifs**
+//! de `arbre.rs` (R4, accord utilisateur) : le parseur les renseigne comme le
+//! Python, et le vérificateur s'en sert pour les enregistrements d'éditeur.
+//! `ligne_fin`, lui, reste absent — le vérificateur retombe sur `f.ligne`.
 //!
 //! ## Dépendance exceptionnelle
 //!
@@ -493,7 +493,11 @@ impl Parseur {
                 noms,
                 valeurs,
                 constante,
-                positions,
+                positions: positions.clone(),
+                // Python ne pose **pas** `position_nom` sur `DeclMultiple` :
+                // il porte `positions`, une par nom (le vérificateur retombe
+                // sur le mot-clé `variable` pour la déclaration groupée).
+                position_nom: None,
                 ligne: mot.ligne,
                 colonne: mot.colonne,
             }));
@@ -527,6 +531,7 @@ impl Parseur {
             type_annot,
             valeur,
             constante,
+            position_nom: Some((nom.ligne, nom.colonne)),
             ligne: mot.ligne,
             colonne: mot.colonne,
         }))
@@ -597,6 +602,7 @@ impl Parseur {
                 decorateurs: Vec::new(),
                 statique: false,
                 abstraite: true,
+                position_nom: Some((nom.ligne, nom.colonne)),
                 ligne: mot.ligne,
                 colonne: mot.colonne,
             }));
@@ -615,6 +621,7 @@ impl Parseur {
             decorateurs: Vec::new(),
             statique: false,
             abstraite: false,
+            position_nom: Some((nom.ligne, nom.colonne)),
             ligne: mot.ligne,
             colonne: mot.colonne,
         }))
@@ -837,6 +844,7 @@ impl Parseur {
             nom: nom_texte(&nom),
             valeurs,
             positions,
+            position_nom: Some((nom.ligne, nom.colonne)),
             ligne: mot.ligne,
             colonne: mot.colonne,
         }))
@@ -941,6 +949,7 @@ impl Parseur {
             champs,
             methodes,
             constantes,
+            position_nom: Some((nom.ligne, nom.colonne)),
             ligne: mot.ligne,
             colonne: mot.colonne,
         }))
@@ -1083,6 +1092,7 @@ impl Parseur {
                 variable: nom_texte(&var),
                 type_annot,
                 corps: bloc,
+                position_nom: Some((var.ligne, var.colonne)),
                 ligne: ja.ligne,
                 colonne: ja.colonne,
             });
@@ -1188,10 +1198,13 @@ impl Parseur {
         let mot = self.avancer();
         let var = self.attendre_ident("nom de variable de boucle attendu")?;
         let mut variable2 = None;
+        let mut position_nom2 = None;
         if self.est_op(&[","]) {
             self.avancer();
             let j2 = self.attendre_ident("deuxième nom de variable attendu après ','")?;
             variable2 = Some(nom_texte(&j2));
+            // Python : `pr.position_nom2 = (j2.ligne, j2.colonne)`.
+            position_nom2 = Some((j2.ligne, j2.colonne));
         }
         self.attendre_motcle(MotCle::Dans)?;
         let iterable = Box::new(self.expression()?);
@@ -1204,6 +1217,8 @@ impl Parseur {
             iterable,
             corps,
             variable2,
+            position_nom: Some((var.ligne, var.colonne)),
+            position_nom2,
             ligne: mot.ligne,
             colonne: mot.colonne,
         }))

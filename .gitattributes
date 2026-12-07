@@ -1,0 +1,12 @@
+# Ne jamais réécrire les fins de ligne de ces fichiers : ils sont comparés
+# **octet pour octet** par les tests (positions du lexeur, CRLF à l'intérieur
+# d'une chaîne, empreintes SHA-256 des archives de paquets). Sans cette règle,
+# `core.autocrlf` (Windows) convertit les \n en \r\n au checkout et la parité
+# casse sur le runner.
+#
+# Les images sont déclarées binaires : `text eol=lf` les corromprait.
+moteur/nck-moteur/tests/**  text eol=lf
+exemples/**                 text eol=lf
+*.png                       binary
+*.ico                       binary
+*.zip                       binary

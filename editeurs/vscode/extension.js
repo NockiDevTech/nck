@@ -41,28 +41,39 @@ function trouverNck() {
   return null;
 }
 
-// Retourne { programme, args, dossierRepo, affichage } : la commande à lancer pour obtenir « nck <sous-commande> ».
-// Priorité : réglage nck.commande > exécutable nck du PATH > python -m nck.
+// Retourne { programme, args, dossierRepo, affichage } : la commande à lancer
+// pour obtenir « nck <sous-commande> ».
+//
+// Priorité : réglage nck.commande > exécutable nck du PATH. Le moteur natif
+// (binaire `nck`) est la seule voie depuis P8 : le repli `python -m nck` a été
+// retiré avec le moteur Python.
 function commandeNck() {
   const config = vscode.workspace.getConfiguration("nck");
   const dossierRepo = config.get("dossierNck") || "";
   const commande = (config.get("commande") || "").trim();
   if (commande) return { programme: commande, args: [], dossierRepo, affichage: commande };
-  if (!dossierRepo) {
-    const exe = trouverNck();
-    if (exe) return { programme: exe, args: [], dossierRepo, affichage: exe };
-  }
-  const python = config.get("python") || (process.platform === "win32" ? "python" : "python3");
-  return { programme: python, args: ["-m", "nck"], dossierRepo, affichage: `${python} -m nck` };
+  const exe = trouverNck();
+  if (exe) return { programme: exe, args: [], dossierRepo, affichage: exe };
+  return null;
 }
 
 function demarrerServeur(contexte) {
   if (serveur) return;
-  const { programme, args, dossierRepo, affichage } = commandeNck();
-  const options = { env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" } };
+  const trouvee = commandeNck();
+  if (!trouvee) {
+    sortie.appendLine(
+      "Exécutable `nck` introuvable. Installez NCK, ajoutez-le au PATH, " +
+      "ou renseignez le réglage « nck.commande » (chemin du binaire).");
+    vscode.window.showWarningMessage(
+      "Moteur NCK introuvable : installez-le ou renseignez « nck.commande ».");
+    return;
+  }
+  const { programme, args, dossierRepo, affichage } = trouvee;
+  const options = { env: { ...process.env } };
   if (dossierRepo) {
-    options.cwd = dossierRepo;
-    options.env.PYTHONPATH = dossierRepo + (process.env.PYTHONPATH ? path.delimiter + process.env.PYTHONPATH : "");
+    // Dossier du binaire (ex. « moteur/target/release » du dépôt) : on l'ajoute
+    // au PATH du serveur, pour que `nck` y soit trouvé par les programmes NCK.
+    options.env.PATH = dossierRepo + path.delimiter + (process.env.PATH || "");
   }
   sortie.appendLine(`Démarrage : ${affichage} serveur` + (dossierRepo ? ` (dans ${dossierRepo})` : ""));
   try {
@@ -90,7 +101,7 @@ function demarrerServeur(contexte) {
     }
   });
   serveur.stderr.setEncoding("utf-8");
-  serveur.stderr.on("data", (d) => sortie.appendLine("[python] " + d));
+  serveur.stderr.on("data", (d) => sortie.appendLine("[nck] " + d));
   serveur.on("exit", (code) => {
     sortie.appendLine(`Le serveur NCK s'est arrêté (code ${code}).`);
     serveur = null;
@@ -98,8 +109,8 @@ function demarrerServeur(contexte) {
     enAttente.clear();
     if (code !== 0) {
       vscode.window.showWarningMessage(
-        "Le serveur NCK n'a pas pu démarrer. Vérifiez que Python est installé et que le paquet nck est accessible " +
-        "(pip install -e . dans le dépôt, ou réglez « nck.dossierNck »). Voir le panneau de sortie « NCK ».");
+        "Le serveur NCK n'a pas pu démarrer. Vérifiez que le binaire `nck` est installé " +
+        "et accessible (PATH ou réglage « nck.commande »). Voir le panneau de sortie « NCK ».");
     }
   });
 }

@@ -1,6 +1,6 @@
 ﻿# Construit NCK-Setup-<version>.exe sous Windows : trouve (ou installe) Inno Setup, puis compile nck.iss.
 #   powershell -ExecutionPolicy Bypass -File installateur\windows\construire_setup.ps1
-# Options : -SansExe (ne pas relancer PyInstaller si dist\nck\nck.exe existe déjà)
+# Options : -SansExe (ne pas relancer la construction si dist\nck\nck.exe existe déjà)
 param([switch]$SansExe)
 $ErrorActionPreference = "Stop"
 $Racine = Resolve-Path (Join-Path $PSScriptRoot "..\..")
@@ -8,9 +8,9 @@ Set-Location $Racine
 
 # 1. L'exécutable nck.exe
 if (-not $SansExe -or -not (Test-Path "dist\nck\nck.exe")) {
-  Write-Host "-> Construction de dist\nck\nck.exe (PyInstaller)..."
-  python -m PyInstaller --version 2>$null | Out-Null
-  if ($LASTEXITCODE -ne 0) { python -m pip install pyinstaller }
+  Write-Host "-> Construction de dist\nck\nck.exe (cargo)..."
+  cargo --version 2>$null | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Rust est requis : https://rustup.rs" }
   python installateur\construire.py
   if ($LASTEXITCODE -ne 0) { throw "La construction de l'exécutable a échoué." }
 }
@@ -40,8 +40,8 @@ if (-not $iscc) {
 }
 Write-Host "-> Inno Setup : $iscc"
 
-# 3. Compiler
-$version = python -c "import nck; print(nck.__version__)"
+# 3. Compiler — même source de version que `construire.py` : le binaire.
+$version = (& "dist\nck\nck.exe" --version).Split(' ')[1]
 & $iscc "/DVersion=$version" "installateur\windows\nck.iss"
 if ($LASTEXITCODE -ne 0) { throw "ISCC a échoué (code $LASTEXITCODE)." }
 Write-Host ""

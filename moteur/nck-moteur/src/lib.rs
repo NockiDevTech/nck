@@ -27,7 +27,7 @@
 //!
 //! Mêmes jetons, mêmes valeurs, mêmes positions (en caractères, 1-based),
 //! mêmes messages d'erreur que le Python — vérifiée en live par
-//! `outils/parity_lexeur.py` (et, par paquet, `parity_parseur.py`,
+//! ``outils/parity_lexeur.py` (supprimé en P8)` (et, par paquet, `parity_parseur.py`,
 //! `parity_verificateur.py`, `parity_execution.py`, …).
 
 pub mod analyse;
@@ -42,6 +42,7 @@ pub mod modules;
 pub mod natifs;
 pub mod paquets;
 pub mod parseur;
+pub mod pile;
 pub mod serveur;
 pub mod types_nck;
 pub mod verificateur;

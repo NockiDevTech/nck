@@ -4,7 +4,7 @@
   #define Version "0.0.0"
 #endif
 #if !FileExists(AddBackslash(SourcePath) + "..\..\dist\nck\nck.exe")
-  #error Construisez d'abord l'exécutable : python installateur\construire.py  (dist\nck\nck.exe introuvable)
+  #error Construisez d'abord l'exécutable : python installateur\construire.py  (dist\nck\nck.exe introuvable — cargo build --release)
 #endif
 #define Nom "NCK"
 #define Editeur "NockiProgramTECH"

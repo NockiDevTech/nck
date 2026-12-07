@@ -8,9 +8,9 @@
 //! encore : ce test soumet donc des **AST construites à la main** — plus
 //! précisément la table générée `cas_verificateur/fixtures.rs`, dont chaque
 //! entrée porte l'AST *et* le résultat produit par le moteur Python de
-//! référence (voir `outils/fix_verificateur.py`).
+//! référence (voir ``outils/fix_verificateur.py` (supprimé en P8)`).
 //!
-//! Une fois P1 fusionné, `outils/parity_verificateur.py` refait la même
+//! Une fois P1 fusionné, ``outils/parity_verificateur.py` (supprimé en P8)` refait la même
 //! comparaison bout-en-bout (source → les deux moteurs).
 //!
 //! Lancement :

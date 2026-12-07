@@ -23,46 +23,13 @@
 //!   (`expression` re-dispatche à chaque appel) ; ici non plus. Les relectures
 //!   d'annotations (`objet.type`, `cible.type`) lisent la table, sans
 //!   réévaluer.
-//! - **Attributs dynamiques absents de l'AST gelé** : `position_nom`,
-//!   `position_nom2`, `ligne_fin` (posés par `parseur.py` sur les nœuds).
-//!   Le Python retombe sur `(ligne, colonne)` quand ils sont absents ; ici ils
-//!   le sont toujours. **Divergence connue, sans effet sur les messages ni les
-//!   positions d'erreur** : uniquement les enregistrements d'éditeur
-//!   ([`Enregistrement`], consommés par P6) et `Symbole.position`. Une
-//!   évolution additive de `arbre.rs` (R4, accord utilisateur) les rétablirait
-//!   si P6 l'exige.
-//! - **Invariants du parseur** (contrat P1 gelé, `nck/parseur.py`) : les
-//!   paramètres des fonctions *nommées* ont toujours une annotation
-//!   (`parametres(types_facultatifs=False)`), les constantes ont toujours une
-//!   valeur, une déclaration multiple a 1 ou n valeurs, `fa.corps` existe dès
-//!   que `fa.expression` est absent. Les `expect(...)` correspondants sont
-//!   justifiés par ces invariants (R7).
-//! - **Dépendances d'autres paquets, derrière des crochets** :
-//!   - [`ResolveurModules`] : résolution des `importer` — crochet
-//!     [`EtatPartage::resolveur`], portage complet = `modules.rs` (P5). Sans
-//!     crochet : erreur dédiée (documentée) ; le corpus de parité P2 n'inclut
-//!     pas les cas d'imports (ils exigent P1 + P5 de toute façon).
-//!   - [`ParseurNck`] : re-parsing des modules importés — crochet
-//!     [`EtatPartage::parseur`] (P1).
-//!   - `gui.EXPORTS` : crochet [`EtatPartage::exports_gui`] (P7).
-//!   - Les fonctions natives **sont** portées (table [`natifs_type::natifs`]),
-//!     car le vérificateur en a besoin pour chaque appel natif ; P3 pourra
-//!     les déplacer dans `natifs.rs` (accord utilisateur, R2).
-//! - **Pièges reproduits à l'identique** : `natif.attendu` reçoit un indice
-//!   **0-based** dans `e_appel` mais **1-based** (avec `t_obj` prependé) dans
-//!   `e_methode_native` — incohérence du Python, conservée ; `enumerate(…, 1)`
-//!   dans les messages « argument i » ; `len(nom)` = caractères (R5) ;
-//!   `repr()` Python dans les messages de classes ; ellipsis `…` (U+2026) et
-//!   «  (abstraite) » (double espace) dans [`InfoClasse::signature`] ; genre
-//!   `"paramètre"` avec accent ; apostrophes **ASCII** dans tous les messages
-//!   (vérifié : `verificateur.py` n'en contient aucune typographique).
-//! - **Ordre d'itération** : les dictionnaires Python ne sont ordonnés nulle
-//!   part de façon observable (tout ce qui est itéré dans un message est trié
-//!   ou suit l'ordre de déclaration) — sauf [`InfoClasse::champs`] (ordre de
-//!   déclaration, `Vec`) et [`methodes_par_type`] (ordre de la table, `Vec`).
-//! - Python lève la **première** erreur (exception) ; ici `Result` + `?` —
-//!   même sémantique d'arrêt. Le `finally` de `i_importer` (pop de `en_cours`)
-//!   est reproduit par pop systématique avant propagation.
+//! - **`position_nom` / `position_nom2` (P6)** : ces attributs de
+//!   `parseur.py` sont désormais des champs **additifs** de `arbre.rs`
+//!   (R4, accord utilisateur). [`declarer_a`] distingue la position du nœud
+//!   (l'erreur « déjà déclaré » la pointe) de celle du nom (symbole et
+//!   enregistrement). Les enregistrements d'éditeur sont donc identiques au
+//!   Python, ce que vérifie `tests_analyse`. Seul `ligne_fin` reste absent :
+//!   le vérificateur retombe sur `f.ligne`.
 
 use crate::arbre::*;
 use crate::erreurs::ErreurNck;
@@ -209,8 +176,10 @@ pub fn nom_module(chemin: &str) -> String {
 
 /// `repr()` Python d'une chaîne, pour les messages (« le champ 'nom' … »).
 /// Les noms NCK sont des identifiants (guillemets/apostrophes impossibles) :
-/// le cas courant est simplement `'nom'`. Les échappements couvrent tout de
-/// même les caractères spéciaux (`\n`, `\r`, `\t`, `\\`, guillemets).
+/// le cas courant est simplement `'nom'`. Les échappements couvrent les
+/// caractères spéciaux (`\n`, `\r`, `\t`, `\\`, guillemets) et, comme
+/// Python, les caractères **non imprimables** — `\x00`, `\x01`, `\x7f` —
+/// que le gestionnaire de paquets peut recevoir d'un chemin hostile.
 pub fn repr_py(s: &str) -> String {
     let guillemet = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
     let mut sortie = String::with_capacity(s.len() + 2);
@@ -225,12 +194,61 @@ pub fn repr_py(s: &str) -> String {
                 sortie.push('\\');
                 sortie.push(g);
             }
+            // `repr` échappe tout ce qui n'est pas imprimable : contrôles,
+            // format, séparateurs de ligne, espaces insécables… (catégorie
+            // Unicode « Other » ou « Separator »).
+            c if non_imprimable(c) => sortie.push_str(&echappement_unicode(c)),
             _ => sortie.push(c),
         }
     }
     sortie.push(guillemet);
     sortie
 }
+/// Les caractères que `repr()` de Python échappe : catégories Unicode
+/// `Cc`, `Cf`, `Cs`, `Co`, `Cn` et `Z*` — plus les deux caractères de l'espace
+/// ASCII que `str.isprintable()` exclut déjà (0x20 est imprimable).
+fn non_imprimable(c: char) -> bool {
+    let code = c as u32;
+    matches!(code, 0x00..=0x1F | 0x7F..=0x9F)
+        // Espaces et format : insécable, trait d'union conditionnel, séparateurs
+        // de ligne, marques de direction, sélecteurs de variante…
+        || matches!(
+            code,
+            0x00A0
+                | 0x00AD
+                | 0x0600..=0x0605
+                | 0x061C
+                | 0x06DD
+                | 0x070F
+                | 0x1680
+                | 0x180E
+                | 0x2000..=0x200F
+                | 0x2028..=0x202F
+                | 0x205F..=0x2064
+                | 0x2066..=0x2069
+                | 0x3000
+                | 0xFEFF
+                | 0xFFF9..=0xFFFB
+        )
+        // Non-caractères et plans privés : Python les échappe aussi.
+        || matches!(code, 0xFDD0..=0xFDEF)
+        || (code & 0xFFFE) == 0xFFFE
+        || matches!(code, 0xE000..=0xF8FF | 0xF0000..=0x10FFFF)
+}
+
+/// L'échappement de `repr` : `\x00` pour les contrôles, `\uXXXX` au-delà,
+/// `\UXXXXXXXX` pour les caractères hors du plan multilingue de base.
+fn echappement_unicode(c: char) -> String {
+    let code = c as u32;
+    if code <= 0xFF {
+        format!("\\x{code:02x}")
+    } else if code <= 0xFFFF {
+        format!("\\u{code:04x}")
+    } else {
+        format!("\\U{code:08x}")
+    }
+}
+
 // ============================================================ natifs : types
 
 /// Type attendu d'un argument natif : un seul type, ou une liste
@@ -1147,8 +1165,23 @@ pub fn natifs() -> &'static BTreeMap<&'static str, Natif> {
 }
 
 /// Noms des natives (miroir de `for nom in NATIFS` de `Verificateur.__init__`).
+/// Les natifs, **dans l'ordre de `nck/natifs.py`** : l'éditeur liste les
+/// complétions générales dans cet ordre (le `BTreeMap` de [`natifs`] trie).
 pub fn noms_natifs() -> Vec<&'static str> {
-    natifs().keys().cloned().collect()
+    vec![
+    "ecrire", "lire", "texte", "entier", "reel", "booleen", "type_de", "est_un", "longueur",
+    "intervalle", "ajouter", "retirer", "inserer", "contient", "cles", "valeurs", "obtenir",
+    "fusionner", "position", "appliquer", "filtrer", "chaque", "trouver", "tous",
+    "au_moins_un", "reduire", "trier", "inverser", "copier", "tranche", "somme", "minimum",
+    "maximum", "majuscule", "minuscule", "nettoyer", "remplacer", "decouper", "joindre",
+    "commence_par", "termine_par", "caractere", "code", "absolu", "racine", "puissance",
+    "arrondir", "plancher", "plafond", "division_entiere", "aleatoire", "horloge", "attendre",
+    "quitter", "verifier", "lire_fichier", "lire_lignes", "ecrire_fichier", "ajouter_fichier",
+    "fichier_existe", "dossier_existe", "supprimer_fichier", "creer_dossier", "lister_dossier",
+    "joindre_chemin", "vers_json", "depuis_json", "maintenant", "date", "formater_date",
+    "creer_date", "arguments", "variable_env", "dossier_courant", "ecrire_erreur", "formater",
+    "est_nombre", "est_entier", "remplir_gauche", "remplir_droite",
+    ]
 }
 
 // ========================================================== modules : crochets
@@ -1164,6 +1197,11 @@ pub struct ModuleCharge {
     pub exports: BTreeMap<String, Symbole>,
     pub natif: Option<String>,
     pub verifie: bool,
+    /// **P3** : annotations posées par le sous-vérificateur du module
+    /// (Python : les attributs `noeud.type` etc. vivent sur les nœuds de
+    /// `m.programme`, partagés avec l'interpréteur). L'interpréteur les relit
+    /// pour exécuter le module déjà vérifié sans le revérifier.
+    pub annotations: Option<Annotations>,
 }
 
 impl ModuleCharge {
@@ -1178,6 +1216,7 @@ impl ModuleCharge {
             exports: BTreeMap::new(),
             natif: None,
             verifie: false,
+            annotations: None,
         }
     }
 }
@@ -1476,6 +1515,24 @@ const D_FONCTION_ANONYME: u8 = 11;
 const D_CONDITIONNELLE: u8 = 12;
 const D_ETALEMENT: u8 = 13;
 
+// Discriminants des **instructions** (P3) : à partir de 100, jamais confondus
+// avec les expressions (0 à 13). Deux instructions de la même variante ne
+// peuvent pas commencer à la même position, comme pour les expressions.
+const D_DECL_VARIABLE: u8 = 100;
+const D_AFFECTATION: u8 = 101;
+const D_RETOURNER: u8 = 102;
+const D_DECL_MULTIPLE: u8 = 103;
+const D_AFFECTATION_MULTIPLE: u8 = 104;
+const D_ATTRAPER: u8 = 105;
+const D_DECL_CLASSE: u8 = 106;
+const D_CHAMP: u8 = 107;
+
+/// Clé d'une instruction (voir [`CleNoeud`] : les instructions partagent la
+/// table des expressions, avec des discriminants ≥ 100).
+pub fn cle_instr(ligne: usize, colonne: usize, disc: u8) -> CleNoeud {
+    (ligne, colonne, disc)
+}
+
 /// Discriminant de variante d'une `Expr` (pour [`CleNoeud`]).
 pub fn disc_expr(e: &Expr) -> u8 {
     match e {
@@ -1507,17 +1564,105 @@ pub fn cle_expr_pos(ligne: usize, colonne: usize, disc: u8) -> CleNoeud {
     (ligne, colonne, disc)
 }
 
+// ------------------------------------------------------------------ P3
+//
+// Clés des nœuds **annotés et lus par l'interpréteur** (`nck/interpreteur.py`
+// lit `d.verif_runtime`, `a.classe`, `cl.type`…). Les discriminants des
+// instructions sont privés à ce module : ces helpers exposent le calcul de la
+// clé sans ouvrir les constantes.
+
+/// Clé du `DeclVariable` annoté (`d.type`, `d.verif_runtime`).
+pub fn cle_decl_variable(d: &DeclVariable) -> CleNoeud {
+    (d.ligne, d.colonne, D_DECL_VARIABLE)
+}
+
+/// Clé de l'`Affectation` annotée (`a.type`, `a.verif_runtime`).
+pub fn cle_affectation(a: &Affectation) -> CleNoeud {
+    (a.ligne, a.colonne, D_AFFECTATION)
+}
+
+/// Clé du `Retourner` annoté (`r.type_attendu`, `r.verif_runtime`).
+pub fn cle_retourner(r: &Retourner) -> CleNoeud {
+    (r.ligne, r.colonne, D_RETOURNER)
+}
+
+/// Clé du `DeclMultiple` annoté (`d.types`).
+pub fn cle_decl_multiple(d: &DeclMultiple) -> CleNoeud {
+    (d.ligne, d.colonne, D_DECL_MULTIPLE)
+}
+
+/// Clé de l'`AffectationMultiple` annotée (`a.types`).
+pub fn cle_affectation_multiple(a: &AffectationMultiple) -> CleNoeud {
+    (a.ligne, a.colonne, D_AFFECTATION_MULTIPLE)
+}
+
+/// Clé de la clause `attraper` annotée (`cl.type`).
+pub fn cle_attraper(cl: &Attraper) -> CleNoeud {
+    (cl.ligne, cl.colonne, D_ATTRAPER)
+}
+
+/// Clé du `DeclClasse` annoté (`c.info` : `ancetres`, `abstraites`).
+pub fn cle_decl_classe(c: &DeclClasse) -> CleNoeud {
+    (c.ligne, c.colonne, D_DECL_CLASSE)
+}
+
+/// Clé du `Champ` annoté (`ch.type`).
+pub fn cle_champ(ch: &Champ) -> CleNoeud {
+    (ch.ligne, ch.colonne, D_CHAMP)
+}
+
+/// Clé de l'`Appel` annoté (`a.natif`, `a.methode_native`, `a.classe`).
+pub fn cle_appel(a: &Appel) -> CleNoeud {
+    (a.ligne, a.colonne, D_APPEL)
+}
+
+/// Clé de la `FonctionAnonyme` annotée (`fa.corps_est_instruction`).
+pub fn cle_fonction_anonyme(fa: &FonctionAnonyme) -> CleNoeud {
+    (fa.ligne, fa.colonne, D_FONCTION_ANONYME)
+}
+
 /// Annotations latérales d'un nœud (miroir des attributs dynamiques Python).
 ///
-/// P2 n'écrit/relit que `type_` et `type_attendu` ; P3 (interpréteur) étendra
-/// cette structure additivement (`natif`, `verifs_runtime`, `champs_fournis`…).
+/// P2 n'écrit/relit que `type_` et `type_attendu` ; P3 (interpréteur) étend
+/// cette structure additivement : chaque champ correspond à un attribut posé par
+/// `nck/verificateur.py` et **lus par `nck/interpreteur.py`**. Un champ absent
+/// vaut `None`, comme un attribut Python jamais posé — l'interpréteur traite
+/// alors `None` comme `False`/`None` exactement où le Python teste l'attribut.
 #[derive(Clone, Default)]
 pub struct AnnotationNoeud {
-    /// `e.type = t` — posé par `expression` sur chaque nœud évalué.
+    /// `e.type = t` — posé par `expression` sur chaque nœud évalué ; aussi
+    /// `d.type` ([`D_DECL_VARIABLE`]), `a.type` ([`D_AFFECTATION`]),
+    /// `cl.type` ([`D_ATTRAPER`]), `ch.type` ([`D_CHAMP`]).
     pub type_: Option<Type>,
     /// `e.attendu` — canal `typer` vers `e_fonction_anonyme` /
-    /// `e_conditionnelle` (typage contextuel).
+    /// `e_conditionnelle` (typage contextuel) ; aussi `r.type_attendu`
+    /// ([`D_RETOURNER`]).
     pub type_attendu: Option<Type>,
+    /// `d.verif_runtime` / `a.verif_runtime` / `r.verif_runtime` — contrôle
+    /// runtime de la valeur (déclaration, affectation, retour) quand le type
+    /// statique de la valeur est `?` mais que la cible est typée.
+    pub verif_runtime: Option<bool>,
+    /// `d.types` ([`D_DECL_MULTIPLE`]) / `a.types` ([`D_AFFECTATION_MULTIPLE`])
+    /// — un type par nom/cible.
+    pub types: Option<Vec<Type>>,
+    /// `fa.corps_est_instruction` — la forme courte d'une fonction anonyme a un
+    /// corps de type `rien` : l'interpréteur la compile en instruction, sans
+    /// `retourner` implicite.
+    pub corps_est_instruction: Option<bool>,
+    /// `a.natif` — nom de la fonction native liée à l'appel (Python : l'objet
+    /// `NATIFS[nom]` ; l'interpréteur appelle [`crate::natifs::appeler_native`]).
+    pub natif: Option<String>,
+    /// `a.methode_native` — `liste.ajouter(x)` ≡ `ajouter(liste, x)`.
+    pub methode_native: Option<bool>,
+    /// `a.classe` — nom de la classe construite (`Vecteur(1, 2)`).
+    pub classe: Option<String>,
+    /// `c.info` (réduit) — `info.type.ancetres` : noms des classes parentes,
+    /// transitif, dans l'ordre de [`Type::classe`].
+    pub ancetres: Option<Vec<String>>,
+    /// `c.info` (réduit) — `info.abstraites` : méthodes abstraites non
+    /// implémentées, **triées** (Python : un `set`, mais le seul usage visible
+    /// est `', '.join(sorted(abstraites))`).
+    pub abstraites: Option<Vec<String>>,
 }
 
 #[derive(Clone, Default)]
@@ -1848,6 +1993,28 @@ impl Verificateur {
         genre: Option<&str>,
         description: &str,
     ) -> Result<Symbole, ErreurNck> {
+        self.declarer_a(
+            nom, type_, ligne, colonne, ligne, colonne, constante, initialisee, genre, description,
+        )
+    }
+
+    /// `declarer` avec la position du **nœud** (`ligne`, `colonne`) séparée de
+    /// celle du **nom** (`nom_ligne`, `nom_colonne`) : c'est le cas de tous les
+    /// nœuds qui portent `position_nom` (déclaration, fonction, classe…).
+    #[allow(clippy::too_many_arguments)]
+    pub fn declarer_a(
+        &mut self,
+        nom: &str,
+        type_: Type,
+        ligne: usize,
+        colonne: usize,
+        nom_ligne: usize,
+        nom_colonne: usize,
+        constante: bool,
+        initialisee: bool,
+        genre: Option<&str>,
+        description: &str,
+    ) -> Result<Symbole, ErreurNck> {
         let natif_autorise = self.est_racine() && natifs().contains_key(nom);
         if self.visible_dans_fonction(nom) && !natif_autorise {
             return Err(self.erreur(
@@ -1868,7 +2035,7 @@ impl Verificateur {
         } else {
             description.to_string()
         };
-        let position = (ligne, colonne);
+        let position = (nom_ligne, nom_colonne);
         let mut sym = Symbole::nouveau(type_);
         sym.constante = constante;
         sym.initialisee = initialisee;
@@ -1879,7 +2046,8 @@ impl Verificateur {
         if let Some(niveau) = self.portee.last_mut() {
             niveau.symboles.insert(nom.to_string(), sym.clone());
         }
-        self.enregistrer(ligne, colonne, nom, Some(&sym), true, Some(position));
+        // L'enregistrement pointe le nom ; l'erreur éventuelle, le nœud.
+        self.enregistrer(nom_ligne, nom_colonne, nom, Some(&sym), true, Some(position));
         Ok(sym)
     }
 
@@ -1966,6 +2134,12 @@ pub fn contient_arret(bloc: &Bloc) -> bool {
 impl Verificateur {
     /// `verifier_programme(prog)` — imports d'abord (E1 : une classe importée
     /// peut servir de type ou de parent), puis pré-déclarations, puis le reste.
+    /// L'état partagé (classes, énumérations, modules) — l'éditeur le lit
+    /// (P6, `analyse.rs`). L'emprunt vaut pour la durée de la lecture.
+    pub fn etat(&self) -> std::cell::Ref<'_, EtatPartage> {
+        self.etat.borrow()
+    }
+
     pub fn verifier_programme(&mut self, prog: &Programme) -> Result<(), ErreurNck> {
         for instr in &prog.instructions {
             if matches!(instr, Instr::Importer(_)) {
@@ -1999,11 +2173,15 @@ impl Verificateur {
                 }
                 let t = Type::enumeration(&e.nom, e.valeurs.clone());
                 self.etat.borrow_mut().enums.insert(e.nom.clone(), t.clone());
-                self.declarer(
+                // Python : la position vient de `noeud.position_nom`.
+                let (e_ligne, e_colonne) = e.position_nom.unwrap_or((e.ligne, e.colonne));
+                self.declarer_a(
                     &e.nom,
                     type_meta_enum(),
                     e.ligne,
                     e.colonne,
+                    e_ligne,
+                    e_colonne,
                     true,
                     true,
                     Some("enumeration"),
@@ -2082,11 +2260,14 @@ impl Verificateur {
                 };
                 let type_classe = Type::classe(&c.nom, ancetres);
                 let parent_nom = parent.as_ref().map(|p| p.nom.clone());
-                let sym = self.declarer(
+                let (c_ligne, c_colonne) = c.position_nom.unwrap_or((c.ligne, c.colonne));
+                let sym = self.declarer_a(
                     &c.nom,
                     type_meta_classe(),
                     c.ligne,
                     c.colonne,
+                    c_ligne,
+                    c_colonne,
                     true,
                     true,
                     Some("classe"),
@@ -2121,11 +2302,14 @@ impl Verificateur {
             if let Instr::DeclFonction(f) = instr {
                 let t = self.type_fonction_decl(f)?;
                 let description = Self::signature_fonction(f, &t, "fonction ");
-                self.declarer(
+                let (f_ligne, f_colonne) = f.position_nom.unwrap_or((f.ligne, f.colonne));
+                self.declarer_a(
                     &f.nom,
                     t,
                     f.ligne,
                     f.colonne,
+                    f_ligne,
+                    f_colonne,
                     true,
                     true,
                     Some("fonction"),
@@ -2584,6 +2768,29 @@ impl Verificateur {
             }
         }
         self.classe_courante = ancienne;
+        // Annotations P3 lues par l'interpréteur : `c.info`, réduit aux deux
+        // champs qu'il lit (`info.type.ancetres` et `info.abstraites`), et
+        // `ch.type` (le type résolu de chaque champ — Python le pose dans
+        // `_signatures_classe`, déjà joué ici).
+        let (ancetres, abstraites) = {
+            let etat = self.etat.borrow();
+            let info = etat.classes.get(&c.nom).expect("classe pré-déclarée");
+            (
+                info.type_.ancetres().to_vec(),
+                info.abstraites.iter().cloned().collect(),
+            )
+        };
+        let cle = cle_instr(c.ligne, c.colonne, D_DECL_CLASSE);
+        self.annotations.ecrire(cle, |ann| {
+            ann.ancetres = Some(ancetres);
+            ann.abstraites = Some(abstraites);
+        });
+        for champ in &c.champs {
+            let type_champ = self.resoudre_type(&champ.type_annot)?;
+            let cle_champ = cle_instr(champ.ligne, champ.colonne, D_CHAMP);
+            self.annotations
+                .ecrire(cle_champ, |ann| ann.type_ = Some(type_champ.clone()));
+        }
         Ok(false)
     }
 
@@ -2853,7 +3060,12 @@ impl Verificateur {
             // declarer(nom, t, faux, d.constante)` — déclaré à la position du nom.
             self.declarer(nom, t, pos.0, pos.1, d.constante, true, None, "")?;
         }
-        // `d.types` / `d.constante` : annotations lues par l'interpréteur (P3).
+        // `d.types` : annotation lue par l'interpréteur (P3), qui la compare à
+        // chaque valeur au runtime. `d.constante` n'est pas lus par
+        // l'interpréteur : les constantes sont refusées à la vérification.
+        let cle = cle_instr(d.ligne, d.colonne, D_DECL_MULTIPLE);
+        self.annotations
+            .ecrire(cle, |ann| ann.types = Some(types.clone()));
         Ok(false)
     }
 
@@ -2912,6 +3124,9 @@ impl Verificateur {
             }
         }
         // `a.types = cibles_types` : annotation lue par l'interpréteur (P3).
+        let cle = cle_instr(a.ligne, a.colonne, D_AFFECTATION_MULTIPLE);
+        self.annotations
+            .ecrire(cle, |ann| ann.types = Some(cibles_types.clone()));
         Ok(false)
     }
 
@@ -2981,17 +3196,35 @@ impl Verificateur {
                 }
             }
             // Python : `d.verif_runtime = (t_val == QUELCONQUE and t_annot !=
-            // QUELCONQUE)` — annotation lue par l'interpréteur (P3).
+            // QUELCONQUE)` — annotation lue par l'interpréteur (P3). Seule la
+            // valeur `vrai` est écrite : l'interpréteur traite l'absence comme
+            // `False`.
+            if t_val == *quelconque() {
+                let typed = t_annot.as_ref().expect("invariant : type résolu");
+                if typed != quelconque() {
+                    let cle = cle_instr(d.ligne, d.colonne, D_DECL_VARIABLE);
+                    self.annotations
+                        .ecrire(cle, |ann| ann.verif_runtime = Some(true));
+                }
+            }
         }
         // Invariant parseur : « un type (': entier') ou une valeur ('= ...') ».
         let t_annot =
             t_annot.expect("invariant parseur : variable avec type ou valeur");
-        // `d.verif_runtime` / `d.type` : annotations lues par l'interpréteur (P3).
-        self.declarer(
+        // `d.type` : annotation lue par l'interpréteur (P3). (`d.verif_runtime`
+        // est écrite plus haut, seulement quand elle vaut `vrai`.)
+        let cle = cle_instr(d.ligne, d.colonne, D_DECL_VARIABLE);
+        let type_declare = t_annot.clone();
+        self.annotations
+            .ecrire(cle, |ann| ann.type_ = Some(type_declare));
+        let (d_ligne, d_colonne) = d.position_nom.unwrap_or((d.ligne, d.colonne));
+        self.declarer_a(
             &d.nom,
             t_annot,
             d.ligne,
             d.colonne,
+            d_ligne,
+            d_colonne,
             d.constante,
             d.valeur.is_some(),
             None,
@@ -3146,7 +3379,18 @@ impl Verificateur {
                 });
             }
         }
-        // `a.verif_runtime` / `a.type` : annotations lues par l'interpréteur (P3).
+        // `a.verif_runtime` / `a.type` : annotations lues par l'interpréteur
+        // (P3). `a.verif_runtime` n'est écrit que quand il vaut `vrai` (Python :
+        // `(t_res == QUELCONQUE and t_cible != QUELCONQUE)`).
+        if t_res == *quelconque() && t_cible != *quelconque() {
+            let cle = cle_instr(a.ligne, a.colonne, D_AFFECTATION);
+            self.annotations
+                .ecrire(cle, |ann| ann.verif_runtime = Some(true));
+        }
+        let cle = cle_instr(a.ligne, a.colonne, D_AFFECTATION);
+        let type_cible = t_cible.clone();
+        self.annotations
+            .ecrire(cle, |ann| ann.type_ = Some(type_cible));
         Ok(false)
     }
 
@@ -3246,6 +3490,7 @@ impl Verificateur {
         };
         // `p.type_iterable` : annotation lue par l'interpréteur (P3).
         self.ouvrir(false);
+        let (p_ligne, p_colonne) = p.position_nom.unwrap_or((p.ligne, p.colonne));
         if let Some(variable2) = &p.variable2 {
             let (t1, t2) = if est_dico(&t_it) {
                 (cle_de(&t_it), valeur_de(&t_it))
@@ -3261,13 +3506,18 @@ impl Verificateur {
                     p.colonne,
                 ));
             }
-            self.declarer(&p.variable, t1, p.ligne, p.colonne, false, true, None, "")?;
+            self.declarer_a(&p.variable, t1, p.ligne, p.colonne, p_ligne, p_colonne, false, true, None, "")?;
             // `position_nom2` (attribut dynamique absent de l'AST gelé) : le
             // Python repositionne le 2e symbole ; ici il reste sur `p` —
             // divergence limitée aux enregistrements d'éditeur (documenté).
-            self.declarer(variable2, t2, p.ligne, p.colonne, false, true, None, "")?;
+            // Python : le second symbole porte `position_nom2` s'il existe.
+            let (v2_ligne, v2_colonne) = p
+                .position_nom2
+                .or(p.position_nom)
+                .unwrap_or((p.ligne, p.colonne));
+            self.declarer_a(variable2, t2, p.ligne, p.colonne, v2_ligne, v2_colonne, false, true, None, "")?;
         } else {
-            self.declarer(&p.variable, t_var, p.ligne, p.colonne, false, true, None, "")?;
+            self.declarer_a(&p.variable, t_var, p.ligne, p.colonne, p_ligne, p_colonne, false, true, None, "")?;
         }
         self.profondeur_boucle += 1;
         self.bloc(&p.corps, None)?;
@@ -3335,15 +3585,19 @@ impl Verificateur {
         self.pile_fonctions.push((f.ligne, f.ligne));
         if let Some(soi) = soi {
             let description = format!("soi: {}", soi);
-            self.declarer("soi", soi, f.ligne, f.colonne, true, true, Some("soi"), &description)?;
+            let (soi_ligne, soi_colonne) = f.position_nom.unwrap_or((f.ligne, f.colonne));
+            self.declarer_a("soi", soi, f.ligne, f.colonne, soi_ligne, soi_colonne, true, true, Some("soi"), &description)?;
         }
         if let Some(parent) = parent {
             let description = format!("parent: {}", parent);
-            self.declarer(
+            let (soi_ligne, soi_colonne) = f.position_nom.unwrap_or((f.ligne, f.colonne));
+            self.declarer_a(
                 "parent",
                 parent,
                 f.ligne,
                 f.colonne,
+                soi_ligne,
+                soi_colonne,
                 true,
                 true,
                 Some("parent"),
@@ -3463,7 +3717,17 @@ impl Verificateur {
                 c,
             ));
         }
-        // `r.verif_runtime` / `r.type_attendu` : annotations P3.
+        // `r.verif_runtime` / `r.type_attendu` : annotations P3. Python pose
+        // `type_attendu` inconditionnellement sur ce chemin, mais l'interpréteur
+        // ne le lit que sous `verif_runtime` — d'où l'écriture conditionnelle.
+        if t == *quelconque() && attendu != *quelconque() {
+            let cle = cle_instr(r.ligne, r.colonne, D_RETOURNER);
+            let attendu_annotation = attendu.clone();
+            self.annotations.ecrire(cle, |ann| {
+                ann.verif_runtime = Some(true);
+                ann.type_attendu = Some(attendu_annotation);
+            });
+        }
         Ok(true)
     }
 }
@@ -3493,9 +3757,15 @@ impl Verificateur {
                     c,
                 ));
             }
-            // `cl.type = t` : annotation lue par l'interpréteur (P3).
+            // `cl.type = t` : annotation lue par l'interpréteur (P3) — le nom
+            // de la classe attrapée (`cl.type.nom` côté Python).
+            let cle = cle_instr(cl.ligne, cl.colonne, D_ATTRAPER);
+            let type_attendu = t.clone();
+            self.annotations
+                .ecrire(cle, |ann| ann.type_ = Some(type_attendu));
             self.ouvrir(false);
-            self.declarer(&cl.variable, t, cl.ligne, cl.colonne, false, true, None, "")?;
+            let (cl_ligne, cl_colonne) = cl.position_nom.unwrap_or((cl.ligne, cl.colonne));
+            self.declarer_a(&cl.variable, t, cl.ligne, cl.colonne, cl_ligne, cl_colonne, false, true, None, "")?;
             termine = self.bloc(&cl.corps, None)? && termine;
             self.fermer();
         }
@@ -3646,7 +3916,7 @@ impl Verificateur {
         if module_existant.as_ref().map(|m| m.verifie).unwrap_or(false) {
             return Ok(module_existant.expect("vérifié ci-dessus").exports);
         }
-        let exports = if est_natif_gui {
+        let (exports, programme_module, annotations_module) = if est_natif_gui {
             // `from .gui import EXPORTS` → hooks P7.
             let hook = self
                 .etat
@@ -3668,7 +3938,7 @@ impl Verificateur {
                 sym.fichier = chemin_module.to_string();
                 exports.insert(nom, sym);
             }
-            exports
+            (exports, None, None)
         } else {
             // `self.chargeur.charger_programme(m)` : `parser(m.source or "",
             // m.chemin)` puis sous-vérificateur partagé.
@@ -3707,7 +3977,11 @@ impl Verificateur {
                 }
                 exports.insert(nom.clone(), sym.clone());
             }
-            exports
+            // **P3** : le module vérifié est mis en cache avec son programme et
+            // ses annotations — Python partage les mêmes objets (`m.programme`,
+            // attributs posés sur les nœuds) entre le vérificateur et
+            // l'interpréteur.
+            (exports, Some(prog), Some(sous.annotations().clone()))
         };
         let mut etat = self.etat.borrow_mut();
         let entree = etat
@@ -3715,6 +3989,10 @@ impl Verificateur {
             .entry(chemin_module.to_string())
             .or_insert_with(|| ModuleCharge::nouveau(chemin_module.to_string()));
         entree.exports = exports.clone();
+        if programme_module.is_some() {
+            entree.programme = programme_module;
+            entree.annotations = annotations_module;
+        }
         entree.verifie = true;
         Ok(exports)
     }
@@ -4525,7 +4803,13 @@ impl Verificateur {
                         ));
                     }
                 }
-                // `a.natif` / `a.verifs_runtime` : annotations P3.
+                // `a.natif` : annotation P3 — l'interpréteur appelle la native
+                // directement (par son nom). `a.verifs_runtime` n'est pas lu par
+                // l'interpréteur : les natives font leurs propres contrôles.
+                let cle = cle_expr_pos(a.ligne, a.colonne, D_APPEL);
+                let nom_natif = natif.nom.to_string();
+                self.annotations
+                    .ecrire(cle, |ann| ann.natif = Some(nom_natif));
                 let pos = (a.ligne, a.colonne);
                 return natif.verifier(&types, &|msg| self.erreur(msg, pos.0, pos.1));
             }
@@ -4748,8 +5032,15 @@ impl Verificateur {
         };
         sym = Some(sym_final);
         self.enregistrer(cl, cc, &nom, sym.as_ref(), false, None);
-        // `a.natif` / `a.methode_native` / `a.verifs_runtime` / `a.cible.type` :
-        // annotations P3 (la dernière est écrite ici).
+        // `a.natif` / `a.methode_native` / `a.cible.type` : annotations P3 —
+        // `liste.ajouter(x)` s'exécute comme la native `ajouter(liste, x)`.
+        // `a.verifs_runtime` n'est pas lu par l'interpréteur.
+        let cle = cle_expr_pos(a.ligne, a.colonne, D_APPEL);
+        let nom_natif = natif.nom.to_string();
+        self.annotations.ecrire(cle, |ann| {
+            ann.natif = Some(nom_natif);
+            ann.methode_native = Some(true);
+        });
         let cle_cible = cle_expr(&a.cible);
         self.annotations
             .ecrire(cle_cible, |ann| ann.type_ = Some(type_natif().clone()));
@@ -4781,7 +5072,13 @@ impl Verificateur {
         };
         let (cl, cc) = a.cible.position();
         self.enregistrer(cl, cc, &nom_cible, sym.as_ref(), false, None);
-        // `a.natif = None` / `a.classe = info.nom` : annotations P3.
+        // `a.classe = info.nom` : annotation P3 — l'interpréteur construit un
+        // objet de cette classe. (`a.natif = None` : une clé absente de la
+        // table vaut `None`.)
+        let cle = cle_expr_pos(a.ligne, a.colonne, D_APPEL);
+        let nom_classe = info.nom.clone();
+        self.annotations
+            .ecrire(cle, |ann| ann.classe = Some(nom_classe));
         if !info.abstraites.is_empty() {
             let mut noms: Vec<&String> = info.abstraites.iter().collect();
             noms.sort();
@@ -5053,7 +5350,12 @@ impl Verificateur {
         if let Some(expr) = &fa.expression {
             let t_expr = self.expression(expr)?;
             if t_expr == *rien() {
-                // `fa.corps_est_instruction = True` : annotation P3.
+                // `fa.corps_est_instruction = True` : annotation P3 — l'expression
+                // ne rapporte rien (`rien`) : l'interpréteur la compile en
+                // instruction, sans `retourner` implicite.
+                let cle = cle_expr_pos(fa.ligne, fa.colonne, D_FONCTION_ANONYME);
+                self.annotations
+                    .ecrire(cle, |ann| ann.corps_est_instruction = Some(true));
                 retour = rien().clone();
                 if let Some(ra) = &retour_annot {
                     if ra != rien() {
@@ -5069,7 +5371,11 @@ impl Verificateur {
                     }
                 }
             } else {
-                // `fa.corps_est_instruction = False` : annotation P3.
+                // `fa.corps_est_instruction = False` : annotation P3 — la forme
+                // courte rapporte sa valeur : `retourner` implicite.
+                let cle = cle_expr_pos(fa.ligne, fa.colonne, D_FONCTION_ANONYME);
+                self.annotations
+                    .ecrire(cle, |ann| ann.corps_est_instruction = Some(false));
                 retour = retour_annot.clone().unwrap_or_else(|| t_expr.clone());
                 if let Some(ra) = &retour_annot {
                     if !compatible(&t_expr, ra) {
@@ -5530,6 +5836,7 @@ mod tests {
                 ligne: 1,
                 colonne: 14,
             },
+            position_nom: None,
             corps: Some(bloc(vec![arreter(2, 5)])),
             decorateurs: vec![],
             statique: false,
@@ -5545,6 +5852,7 @@ mod tests {
             champs: vec![],
             methodes: vec![],
             constantes: vec![],
+            position_nom: None,
             ligne: 1,
             colonne: 1,
         };
@@ -5686,6 +5994,7 @@ mod tests {
             decorateurs: vec![],
             statique: false,
             abstraite: false,
+            position_nom: None,
             ligne: 1,
             colonne: 1,
         };
@@ -5754,6 +6063,7 @@ mod tests {
         let decl = Instr::DeclVariable(DeclVariable {
             nom: "x".to_string(),
             type_annot: None,
+            position_nom: None,
             valeur: Some(Box::new(Expr::Litteral(Litteral {
                 valeur: ValeurLitteral::Entier("1".to_string()),
                 ligne: 9,

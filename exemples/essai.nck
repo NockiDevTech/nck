@@ -1,0 +1,74 @@
+// Petit programme d'essai du moteur : à exécuter avec `nck` ou `python3 -m nck`.
+//
+//   moteur/target/debug/nck exemples/essai.nck      // binaire Rust
+//   python3 -m nck exemples/essai.nck               // moteur Python (référence)
+//
+// Les deux doivent rendre exactement la même sortie.
+
+// --- variables, conditions, textes formatés ---------------------------------
+variable ville: texte = "Ouagadougou"
+ecrire(f"Bonjour depuis {ville} !")
+
+si (longueur(ville) > 10):
+    ecrire("c'est une grande ville")
+sinon:
+    ecrire("c'est une petite ville")
+fin
+
+// --- fonctions et entiers illimités -----------------------------------------
+fonction factorielle(n: entier) -> entier:
+    si (n <= 1): retourner 1
+    retourner n * factorielle(n - 1)
+fin
+
+ecrire("20 ! =", factorielle(20))          // dépasse un entier 64 bits
+
+// --- listes et dictionnaires ------------------------------------------------
+variable notes: liste<entier> = [12, 7, 19, 19, 5]
+ecrire("notes triées :", trier(notes), "| quotient :", somme(notes) / longueur(notes))
+
+variable stock: dico<texte, entier> = {"mangue": 12, "banane": 0, "papaye": 4}
+pour fruit dans cles(stock):
+    si (stock[fruit] == 0):
+        ecrire(f"- {fruit} : rupture")
+    sinon:
+        ecrire(f"- {fruit} : {stock[fruit]} en stock")
+    fin
+fin
+
+// --- classe et héritage -----------------------------------------------------
+classe Fruit:
+    nom: texte
+    prix: reel
+
+    fonction description() -> texte:
+        retourner f"{soi.nom} à {soi.prix} F CFA le kg"
+    fin
+fin
+
+classe FruitExotique herite Fruit:
+    origine: texte
+
+    fonction description() -> texte:
+        retourner parent.description() + f" (importé de {soi.origine})"
+    fin
+fin
+
+pour fruit dans [Fruit("ananas", 1.5), FruitExotique("mangue", 2.0, "Bénin")]:
+    ecrire(fruit.description())
+fin
+
+// --- erreurs attrapées ------------------------------------------------------
+essayer:
+    verifier(faux, "le stock est insuffisant")
+attraper erreur:
+    ecrire("erreur attendue :", erreur.message)
+fin
+
+ecrire("fin de l'essai")
+// --- paquets : `nck init` puis `nck installer`, et l'on importe le nom du paquet.
+// Creer un projet :  nck init --nom mon-projet
+// Installer :        nck installer maths-plus --index index.json
+// Puis, dans un programme du meme dossier :
+//   importer "maths-plus" comme maths
+//   ecrire(maths.carre(7))

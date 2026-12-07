@@ -1,6 +1,6 @@
 //! Utilitaire de développement : dump JSON de l'AST d'un fichier `.nck`.
 //!
-//! Format produit à l'identique par le dumper Python de `outils/parity_parseur.py`
+//! Format produit à l'identique par le dumper Python de ``outils/parity_parseur.py` (supprimé en P8)`
 //! (mêmes clés, même ordre, mêmes échappements), pour comparer les deux
 //! parseurs en live :
 //!

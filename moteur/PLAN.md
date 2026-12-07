@@ -277,7 +277,7 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
 - **Acceptation** : `parity_execution.py` → « PARITÉ OK n/n » sur le corpus ;
   tests unitaires de tous les natifs ; `cargo test` vert.
 - **Taille estimée** : ~4000-6000 lignes de Rust.
-- **État — en cours** (branche `arena/307e5d0a-nck`, avec P1 porté en même
+- **État — porté** (branché sur `arena/ca02259e-nck`, avec P1 porté en même
   temps). Fait :
   - `src/natifs.rs` : le modèle d'exécution (BigInt, `OrdMap`, `Valeur`,
     `ClasseNck`, `Corps`, …) et **les 80 natives** ;
@@ -292,45 +292,54 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
     déterministe est refusé plutôt que d'avoir des ors faux (`benchmark`,
     `stdlib` sont écartés explicitement ; `devine` reste, car sa sortie ne
     dépend pas du nombre tiré au sort).
-  Reste : `src/interpreteur.rs` (le gros morceau), `src/bin/nck-exec.rs`, le
-  mode fin-à-fin de `parity_execution.py`, `tests/port_interpretation.rs`.
+  - `src/interpreteur.rs` (**3 412 lignes**) : le modèle d'exécution complet.
+    **Décision sur le point 3 (flux de contrôle)** : le Python lève des
+    exceptions internes (`_Retour`, `_Arret`, `_Continue`, `Levee`,
+    `SystemExit`) ; le port les rend par un enum de signaux, `Signal`
+    (`Retour(Valeur)`, `Arret`, `Continuer`, `Lever(objet, ligne, colonne)`,
+    `Quitter(code)`), que porte `Echec::Signal` dans le `Result` retourné par
+    chaque nœud. Aucun `panic!`, aucun type d'erreur boîtier : les boucles
+    interceptent `Arret`/`Continuer`, les appels `Retour`, l'`attraper`
+    `Lever`, et `executer_source_avec_arguments` rend `Some(code)` pour
+    `Quitter` — le code de sortie suit donc le même chemin que le Python ;
+  - `src/interpreteur.rs` évalue les nœuds en un seul passage (le Python
+    compile chaque nœud en fermeture `fn(env)` ; l'équivalent Rust direct est
+    plus simple et donne les mêmes messages, position comprise) ;
+  - `src/bin/nck-exec.rs` reprend les conventions de `nck/cli.py` : sortie
+    UTF-8, erreur formattée par `ErreurNck::formater`, codes 0 / 1 / 2 / 130,
+    `Ctrl-C` en 130 ;
+  - `outils/parity_execution.py` (mode par défaut) : **PARITÉ OK 23/23** —
+    `exemples/*.nck` et les 22 programmes du corpus, en comparant stdout,
+    stderr **et** code de sortie entre `python3 -m nck` et `nck-exec`.
+    `benchmark` (durée mesurée) et `gui` (paquet P7) sont écartés avec leur
+    motif ; `--natifs` reste à 222/222 ;
+  - `tests/port_interpretation.rs` : les 22 cas de `cas_execution/attendus.json`
+    passés au binaire (sortie, code) **et** à l'API de bibliothèque (espèce,
+    message, ligne, colonne), plus une épreuve d'entrée transmise au programme
+    et cinq cas écrits à la main (divisions, comparaisons d'objets, paramètres
+    par défaut, `parent`, `quitter`) ;
+  - `outils/comparer_exemples.py` : banc de développement Python/Rust sur
+    `exemples/` (plus rapide que le banc complet, utile pendant le portage).
 
-- **Reprise — interpréteur** (la seule pièce qui manque ; tout le reste est
-  vert et committé). Contrat gelé, miroir de `nck/__init__.py` :
+  Pièges réglés en route, tous confirmés par la parité :
+  - `a > b` interroge l'objet de **droite** (`inferieur`), `a < b` celui de
+    gauche ;
+  - les paramètres par défaut sont les **derniers** paramètres
+    (`defauts[len(args) - min:]` côté Python) ;
+  - `parent.methode()` passe par un corps `Heritee` (méthode du parent
+    captivée avec son objet) — la voie `Liee` rappelait la méthode elle-même et
+    débordait la pile ;
+  - `e_appel` teste `methode_native **avant** `natif` (les deux annotations sont
+    posées ensemble par le vérificateur) ;
+  - `Champs` d'un objet sont partagés par référence (`Rc<RefCell<OrdMap>>`) :
+    un objet est une référence mutable ;
+  - la recherche d'un module déjà chargé ne peut pas rester dans un `if let` :
+    le temporaire `Ref` survivait au `else` et faisait paniquer le
+    `borrow_mut()` qui suit.
 
-  ```rust
-  pub fn compiler_source(source: &str, fichier: &str) -> Result<Programme, ErreurNck>
-  pub fn executer_source(source: &str, fichier: &str) -> Result<(), ErreurNck>
-  ```
-
-  `compiler_source` enchaîne `parseur::parser` puis `verificateur::verifier_avec`
-  (le Python passe `Verificateur(fichier, chargeur).verifier_programme(prog)`).
-  Déjà écrit et réutilisable : `Env` (portées, `src/interpreteur.rs`),
-  `Valeur`/`BigInt`/`OrdMap`/`ClasseNck`/`Corps` et les 80 natives
-  (`src/natifs.rs`), `type_runtime`/`valeur_compatible` (`src/types_nck.rs`),
-  le parseur complet (`src/parseur.rs`).
-
-  Méthode de travail retenue (par tranches, un commit vert chacune) :
-  1. valeurs et opérateurs (`+ - * / %`, comparaisons, `et`/`ou`/`non`, `??`,
-     plages, indexation, membres, textes formatés) ;
-  2. instructions et portées (déclarations, affectations simples/multipes/
-     composées, `si`, boucles, `retourner`, `arreter`, `continuer`) ;
-  3. fonctions (déclarées, anonymes, variadiques, décorées, appels, méthodes
-     liées, `parent`) ;
-  4. classes, énumérations, modules natifs ;
-  5. `essayer`/`attraper`/`enfin`/`lever` et les signaux de contrôle.
-
-  Ors déjà prêts, à ne pas régénérer : `tests/cas_execution/attendus.json`
-  (22 cas : sortie standard + code de retour, ou espèce/message/ligne/colonne
-  de l'erreur). `tests/port_interpretation.rs` les soumettra à
-  `executer_source` ; le mode fin-à-fin de `outils/parity_execution.py`
-  comparera `python3 -m nck f.nck` à `nck-exec f.nck`.
-
-  Pièges déjà signalés par le Python lu (`nck/interpreteur.py`, 1341 lignes) :
-  les erreurs d'exécution portent la position du nœud fautif ; `ClasseNck.defauts`
-  n'est lu nulle part côté Rust alors que le Python l'utilise — à recâbler ;
-  les messages de `caractere`/`chr` sont en anglais dans `natifs.py` (la parité
-  prime sur la cohérence de la langue).
+  Verdict : `cargo test` vert sans avertissement (142 tests dont 8 d'inter-
+  prétation), `parity_execution.py` 23/23, `parity_verificateur.py` 1498 cas
+  (P2 non régressé), `parity_lexeur.py` 34/34, `parity_parseur.py` 237/237.
 
 ### P4 — CLI + REPL (`nck/cli.py` ~9,6 Ko)
 
@@ -346,6 +355,57 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
 - **Acceptation** : parité CLI complète ; le binaire `nck` devient utilisable
   en remplacement de l'exécutable PyInstaller (bascule = décision utilisateur,
   ne pas toucher `installateur/`).
+- **État — porté** (même branche que P3). Fait :
+  - `src/cli.rs` : `principal(argv) -> i32` (contrat gelé), `commande_executer`,
+    `commande_verifier`, `repl`, `banniere`, `afficher_erreur`, `lire_fichier`,
+    `erreur_interne`, et l'analyse d'arguments — qui reproduit `argparse` **et
+    ses messages** (option inconnue en première position traitée comme fichier,
+    `executer` en REMAINDER, arguments en trop signalés par le parser principal,
+    option sans valeur, aides de chaque sous-commande au bit près) ;
+  - `src/bin/nck.rs` : passe les arguments et rend le code ; une panique y
+    devient le message d'erreur interne du Python, la trace restant sous
+    `NCK_DEBUG=1` (comme `erreur_interne` côté Python) ;
+  - le REPL conserve la structure du Python : un vérificateur (mode REPL) et un
+    interpréteur créés **une fois pour la session**, vérification ligne à ligne,
+    valeur d'une expression seule affichée, `quitter(code)`, bloc incomplet qui
+    attend la suite ;
+  - `outils/parity_cli.py` : **PARITÉ CLI OK 75/75** — stdout, stderr et code
+    comparés séparément (mélangés, l'ordre dépend du tamponnage de chaque
+    langage), `COLUMNS=80` épinglé pour l'aide d'`argparse` ;
+  - `tests/port_cli.rs` + `tests/cas_cli/attendus.rs` : les 75 cas rejoués par
+    la suite Rust, **sans Python** (ors figés par `--generer`).
+
+  Décisions consignées :
+  - **flux de contrôle du REPL** : rien de neuf — `Signal` (P3) traverse la même
+    voie, `quitter(code)` rendant son code depuis `executer_ligne` ;
+  - **Ctrl-C** : `input()` du Python lève `KeyboardInterrupt` et la session
+    continue ; en Rust, SIGINT tue le processus (130 rendu par le shell). Un
+    gestionnaire de signal demande `sigaction`, donc une dépendance (R3) — écart
+    assumé et documenté dans `cli.rs` ;
+  - **`info`** : un binaire natif n'embarque pas de Python ; la ligne « Python : »
+    le dit, « Paquet : » devient le dossier de l'exécutable et « Autonome » est
+    toujours `oui`. Le script normalise ces trois lignes ;
+  - **aide** : `argparse` se replie à la largeur du terminal. Le natif imprime un
+    texte figé à 80 colonnes (la valeur par défaut quand la sortie n'est pas un
+    terminal) — le script épingle `COLUMNS=80` des deux côtés ;
+  - **commandes portées** (P5/P6) : `init`, `installer`, `desinstaller`,
+    `paquets` et `serveur` ont leur analyse d'arguments comparée, leur action
+    rend un message dédié ; le script les écarte avec leur motif.
+
+  Quatre entrées publiques **additives** ont dû joins `src/interpreteur.rs`
+  (dérogation R3 assumée, sans changement de comportement) : sans elles le REPL
+  ne peut ni recréer les crochets du moteur ni revoir l'AST annoté ligne à
+  ligne — `etat_avec_crochets`, `Interpreteur::mettre_annotations`,
+  `Interpreteur::code_sortie`, `Interpreteur::evaluer_expression`.
+
+  Bug P3 corrigé au passage : une native lève ses erreurs **sans** nœud et
+  `e_appel` ne les repositionnait pas — `verifier(faux, "non")` affichait
+  `--> fichier:0:0` au lieu de la position de l'appel (le `enrichir` du Python).
+
+  Verdict : `cargo test` vert sans avertissement (143 tests dont 1 de parité
+  CLI couvrant 75 cas), `parity_cli.py` 75/75, `parity_execution.py` 23/23,
+  `parity_verificateur.py` 1498 cas, `parity_parseur.py` 237/237,
+  `parity_lexeur.py` 34/34.
 
 ### P5 — Modules + paquets (`nck/modules.py` ~3,9 Ko + `nck/paquets.py` ~17 Ko)
 
@@ -359,6 +419,47 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
     chaînes, nombres, booléens, null) → parité contre `json` de Python,
     **ordre des clés et indentation stables** pour `paquet.verrou.json`.
 - **Corpus** : scénario `exemples/paquets/` + exemple de `docs/PAQUETS.md`.
+- **Décision utilisateur (2026-12-03) — téléchargements** : le moteur natif
+  n'embarque **pas de TLS** (impossible sans crates, R3). `nck installer` et
+  `nck desinstaller` acceptent donc un **index local** (chemin ou `file://`) et
+  des archives locales ; une adresse `https://` rend un message clair et un code
+  d'erreur dédié, au lieu d'une panne obscure. Le registre public
+  `NockiProgramTECH/nck-paquets` n'existe pas encore (`docs/PAQUETS.md` le dit),
+  et le flux documenté passe par `--index` : aucune régression utile. Si le
+  HTTPS redevient nécessaire, deux voies — déléguer à `curl`, ou attendre une
+  dépendance : à décider au moment de basculer la distribution sur le binaire.
+- **État — P5 terminé** (même branche que P3/P4), en huit tranches :
+  - **A** : le `Chargeur` quitte l'interpréteur pour `src/modules.rs` —
+    déplacement pur, parité d'exécution inchangée ;
+  - **B** : `nom_valide`, `version_valid`, `accepte` — **180 couples**
+    (version × contrainte) confrontés au Python en trois états (vrai / faux /
+    **erreur**). Trois bugs **latents depuis P3** corrigés : `nom_valide`
+    refusait les morceaux d'une lettre (`a-b`), les zéros initiaux passaient
+    (`01.2.3`), et `~1` mesurait la longueur de la contrainte **après**
+    l'avoir complétée (`1.2.3` refusée) ;
+  - **C** : JSON — lecture (messages d'erreur au format `json` de Python) et
+    écriture fidèle à `json.dumps(ensure_ascii=False, indent=2)`, ordre des
+    clés d'insertion compris ;
+  - **D** : `lire_json`, `chemin_sur` (51 chemins), `valider_manifeste`
+    (12 manifestes), `projet`, `initialiser`, `entree_paquet`, `lister` — et
+    `repr_py` corrigé : il n'échappait pas les caractères non imprimables ;
+  - **E** : le résolveur de modules branche `entree_paquet` (`importer
+    "maths-plus"` charge `nck_modules/maths-plus`, module nommé
+    `maths_plus`) ; `init` et `paquets` sortent du « pas encore porté » ;
+  - **F** : SHA-256 (vecteurs FIPS + `hashlib`), CRC-32, et lecture ZIP avec
+    **DEFLATE complet** (blocs stockés, Huffman fixe et dynamique) ;
+  - **G** : `extraire` — chemins, doublons, liens, extensions, limites, puis
+    manifeste et point d'entrée. Deux bugs trouvés par les archives piégées :
+    `external_attr` lu sans son décalage de 16 bits (**les symlinks
+    passaient**) et messages d'`OSError` sans la forme Python ;
+  - **H** : `_adresse`/`urljoin`, `Registre`, `_resoudre` (retour sur trace,
+    verrou d'abord, **index consulté paresseusement**), `_enregistrer`
+    (installation atomique), `installer`/`desinstaller` dans la CLI.
+- **Preuves P5** : `cargo test` **165 tests**, zéro avertissement ;
+  `outils/parity_paquets.py` **36/36** (deux projets identiques installent le
+  même verrou au bit près, résolution transitive et élagage compris) ;
+  `parity_cli.py` **82/82** (plus aucune commande écartée sauf `serveur`) ;
+  exécution **24/24**.
 
 ### P6 — Serveur d'analyse / LSP (`nck/analyse.py` ~18,9 Ko + `nck/serveur.py` ~3,2 Ko)
 
@@ -370,6 +471,28 @@ Chaque paquet **possède aussi ses fixtures** (ses propres dossiers
   (initialisation, diagnostics, complétion, survol) envoyées aux deux serveurs
   → réponses identiques sur fixtures. Validation manuelle de l'extension par
   l'utilisateur en fin de paquet.
+- **Extension additive de l'AST (accord utilisateur, 2026-12-06)** : la parité
+  des **positions d'éditeur** ne pouvait pas être obtenue sans `position_nom`
+  et `position_nom2`, attributs dynamiques de `parseur.py`. Ils sont devenus
+  des champs `Option<(usize, usize)>` sur `DeclVariable`, `DeclMultiple`,
+  `Pour` (`position_nom2` comprise), `DeclEnum`, `DeclClasse`, `Attraper` et
+  `DeclFonction`. `Verificateur::declarer_a` sépare la position du **nœud**
+  (celle que pointe l'erreur « déjà déclaré ») de celle du **nom** (symbole et
+  enregistrement) — c'est cette distinction qui a corrigé six cas du banc
+  vérificateur (`e06`, `e30`, `e53`, `e91`, `e92`, `e93`).
+- **Preuve** : `outils/parity_analyse.py` génère le corpus (6 scènes,
+  31 requêtes, **58 enregistrements**) puis lance `cargo test --lib
+  tests_analyse`. Les trois tests comparent les réponses JSON **et** chaque
+  enregistrement champ par champ : c'est la vérification de *toutes* les
+  positions, pas seulement des requêtes du corpus.
+- **`serveur.rs` (protocole)** : `outils/parity_serveur.py` envoie **le même
+  flux** (16 requêtes : cycle complet, cache, texte modifié, frappe en cours,
+  fichier jamais vu, `fermer`, méthode inconnue, requête sans méthode, JSON
+  invalide, ligne vide) aux deux serveurs et compare les réponses champ par
+  champ. Seul `trace` est exclu : pile CPython côté Python, pile symbolique
+  côté Rust (même rôle, textes différents). Une réponse tient **sur une
+  ligne** — d'où `paquets::ecrire_json_compact`, équivalent de
+  `json.dumps(valeur)` sans `indent`.
 
 ### P7 — GUI + documentation (`nck/gui.py` ~20 Ko + `nck/documentation.py` ~15,3 Ko)
 
@@ -439,6 +562,104 @@ python3 outils/parity_cli.py            # dès que P4 est mergé
 
 ---
 
+## 6bis. Paquet P8 — suppression du moteur Python (décision de l'utilisateur)
+
+**Décision prise le 2026-12-03** : le moteur Python n'est pas supprimé au fil de
+l'avancement des paquets. Il reste la **référence gelée** jusqu'à la fin du
+portage, puis sa suppression devient un paquet à part entière, **après P7**.
+
+Pourquoi pas avant :
+
+- les six bancs `outils/parity_*.py` comparent le Rust au Python **en live** —
+  c'est le mécanisme d'acceptation de chaque paquet, et c'est lui qui a trouvé
+  les neuf bugs de parité de la session P3/P4 ;
+- `modules.py`/`paquets.py` (P5), `analyse.py`/`serveur.py` (P6) et
+  `gui.py`/`documentation.py` (P7) sont la **spécification** des paquets restants ;
+- `tests/test_*.py` (2 018 lignes) est la suite de comportement du langage : la
+  supprimer avant d'avoir un équivalent Rust ferait perdre de la couverture.
+
+Ce que le paquet P8 devra faire, dans cet ordre :
+
+1. **figer les ors** — chaque banc de parité doit pouvoir tourner sans Python.
+   C'est déjà amorcé : `tests/cas_parseur/attendus.rs`, `tests/cas_execution/`,
+   `tests/cas_cli/attendus.rs`. Il manque le mode « ors figés » de
+   `parity_lexeur.py`, `parity_verificateur.py` et `parity_execution.py` ;
+2. **porter la suite de tests** — `tests/test_nck.py` et ses cousins en tests
+   Rust (ou les remplacer par les corpus de parité élargis) ;
+3. **mettre à jour la CI** — `.github/workflows/tests.yml` lance `pytest` ;
+4. **décider de `installateur/`** — PyInstaller embarque `nck/`. Basculer sur le
+   binaire natif est une décision utilisateur (règle du paquet P4 : ne pas
+   toucher `installateur/` sans elle) ;
+5. **supprimer** `nck/`, `tests/test_*.py`, les scripts `fix_*.py` et
+   `arbre_vers_json.py` (ils ne servent qu'à extraire des ors du Python), et
+   récrire les bancs en mode « ors figés ».
+
+Tant que P8 n'est pas fait, le Python doit rester **modifiable à l'identique**
+de `main` : c'est la référence, pas un artefact du portage.
+
+---
+
+### État de P8 (au fil de l'eau)
+
+- **Étape 1 — faite** : les cinq corpus de parité sont figés dans
+  `moteur/nck-moteur/tests/ors/` (23 fichiers, 347 Kio, versionnés) par
+  `outils/figer_ors.py`. `cargo test` les lit sans Python et sans corpus
+  préexistant — vérifié en vidant `moteur/target/corpus-*`.
+- **Étape 2 — faite** : `tests/test_nck.py` (103 tests) est figé en 125 cas
+  d'exécution (`tests/cas_execution/test_nck.json`) par
+  `outils/figer_tests_nck.py`, qui **lit la source des tests** (analyse
+  statique) et vérifie que l'attendu du test concorde avec ce que produit le
+  moteur avant de le figer. `port_interpretation.rs` les rejoue ; 21 tests
+  sont écartés avec leur raison (fichiers, `argv`, stdin — couverts par les
+  bancs CLI/paquets).
+
+  Cette étape a **trouvé deux défauts** que le corpus P3 ne voyait pas :
+
+  1. **Fermetures en boucle (E2)** — `expr_contient_fonction` renvoyait faux
+     pour une `FonctionAnonyme` dont le corps ne contenait pas de fonction :
+     `pour i dans 1..4: ajouter(fs, fonction(): i)` donnait `3, 3, 3` au lieu
+     de `1, 2, 3`. Python teste la **présence** d'une fonction, pas son
+     contenu. Corrigé.
+  2. **Récursion profonde** — chaque appel NCK traverse une dizaine de
+     fonctions Rust (~20 Kio de pile en `debug`) ; la pile principale de
+     8 Mio ne tenait pas `LIMITE_RECURSION` (2000), donc le programme
+     débordait **avant** de lever l'erreur attrapable. `src/pile.rs` exécute
+     le moteur dans un fil de 64 Mio ; `nck`, `nck-exec` et les tests
+     passent par lui. C'est un détail du portage, invisible côté programme.
+
+- **Étape 3 — faite** : la CI ne passe plus par le paquet Python. `tests.yml`
+  installe `dtolnay/rust-toolchain@stable`, lance `cargo test` puis construit le
+  binaire (nécessaire à `outils/verifier_doc.py`, qui l'exécute) ; `release.yml`
+  construit le binaire et lit la version par `nck --version` ; `docs.yml`
+  n'installe plus le paquet et construit `nck` avant la vérification de la doc.
+  Les trois workflows sont validés par `yaml.safe_load`.
+
+- **Étape 4 — faite** (`installateur/`) : décision utilisateur — **binaire
+  natif**, plus de PyInstaller. `installateur/construire.py` lit la version dans
+  `src/cli.rs`, lance `cargo build --release --bin nck --bin nck-exec`, copie
+  les binaires, `exemples/`, `docs/`, `editeurs/vscode/`, la licence et le
+  README, puis fabrique l'archive. `nck.spec` et `lanceur.py` sont supprimés.
+  Build réel : `dist/nck/` = 5,0 Mio, `nck-0.13.0-linux-x64.tar.gz` = 2,0 Mio
+  (contre ~9 Mio pour PyInstaller). Le binaire tourne **sans Python** (`env -u
+  PYTHONPATH`, aucun interpréteur dans le `PATH`) et `verifier_autonome.py`
+  passe sur lui : « Validation réussie : exécution, dépendances transitives,
+  verrou, SHA-256 et désinstallation. » L'extension VS Code ne retombe plus sur
+  `python -m nck` : elle cherche le binaire (`nck.commande`, sinon `nck` du
+  `PATH`, sinon le dossier `nck.dossierNck` ajouté au `PATH`) et affiche un
+  message d'installation s'il manque. Le réglage `nck.python` disparaît.
+
+- **Étape 5 — faite** : `nck/`, `tests/`, `pyproject.toml` et les derniers
+  outils Python qui importaient le moteur sont supprimés. `outils/preparer_paquet.py`
+  est **porté**, pas perdu : `nck paquet-preparer <dossier> [--sortie D]
+  [--url-base U]` (`paquets::preparer_paquet`) produit une archive
+  **identique octet pour octet** à celle du Python — vérifié par `cmp` sur
+  `exemples/paquets/maths-plus` — et les `sha256` déjà publiés restent donc
+  valides. Six tests unitaires le couvrent (`tests_preparation`).
+  `outils/figer_ors.py` et `outils/figer_tests_nck.py` disparaissent aussi : leur
+  produit est versionné et suffit ; l'origine des corpus est rappelée dans
+  `moteur/nck-moteur/tests/ors/README.md`. Il reste `outils/verifier_doc.py`
+  (outil de doc) et `outils/pygments_nck/` (coloration du site).
+
 ## 7. Définition de « fini » (global, pour l'utilisateur)
 
 - `cargo build --release` : 0 erreur, **0 warning**.
@@ -447,7 +668,8 @@ python3 outils/parity_cli.py            # dès que P4 est mergé
 - Fin-à-fin : `nck-exec` produit des sorties identiques au Python sur tous les
   `exemples/` (hors GUI).
 - Le moteur Python et l'extension VS Code continuent de fonctionner **sans
-  modification** (la référence est intacte).
+  modification** (la référence est intacte) — jusqu'au paquet **P8**, seul
+  autorisé à la supprimer (§ 6bis).
 - Chaque PR contient ses preuves (sorties terminal complètes).
 
 *Bon courage — et parité avant tout. 🦀*

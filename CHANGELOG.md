@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## Moteur Rust (P8 — portage terminé)
+- **Le moteur est désormais écrit en Rust** (`moteur/nck-moteur/`), sans aucune dépendance externe : lexeur, parseur, vérificateur de types, interpréteur, natives, modules, analyse/serveur et gestionnaire de paquets. Le moteur Python (`nck/`, `tests/`) et `pyproject.toml` sont supprimés.
+- Les corpus de référence (documentation, analyse, archives ZIP, exécution, 125 cas issus de `tests/test_nck.py`) sont **figés dans le dépôt** (`moteur/nck-moteur/tests/ors/`, `tests/cas_execution/`) : `cargo test` seul suffit, sans Python, 179 tests.
+- **`nck paquet-preparer <dossier> [--sortie D] [--url-base U]`** remplace `outils/preparer_paquet.py`. Les archives produites sont **identiques octet pour octet** à celles du Python (même ordre, même méthode *stored*, même horodatage, mêmes attributs Unix) : les index et les `sha256` déjà publiés restent valides.
+- **L'exécutable autonome n'embarque plus Python** : `installateur/construire.py` appelle `cargo build --release` et empaquette les binaires `nck` et `nck-exec`. Distribution de 5,0 Mio (archive de 2,0 Mio) au lieu de ~9 Mio ; `verifier_autonome.py` passe sur le binaire.
+- L'extension VS Code ne retombe plus sur `python -m nck` : elle utilise le binaire (`nck.commande`, `PATH`, ou `nck.dossierNck` ajouté au `PATH`) et affiche un message d'installation s'il manque. Le réglage `nck.python` est retiré.
+- CI sans Python pour le moteur : `tests.yml`, `release.yml` et `docs.yml` utilisent la toolchain Rust ; la version du produit est lue dans `src/cli.rs` (`nck --version`).
+
 ## 0.14.0 — interface graphique (en développement)
 - Première tranche du module natif `gui` avec Tkinter : fenêtre, étiquette, bouton et callback, champ, case à cocher, liste déroulante, zone de texte, image, conteneurs et grille.
 - Lecture/modification des valeurs et du texte, dialogues informatifs, Oui/Non et sélecteur de fichier ; chargement Tkinter différé pour permettre `nck verifier` sans écran graphique.
@@ -15,7 +23,7 @@
 - Résolution des dépendances transitives avec retour sur les versions antérieures en cas de conflit ; contraintes exactes, `*`, `^` et `~`.
 - Verrou `paquet.verrou.json` (versions, sources, empreintes), installation préparée avant remplacement et restauration en cas d’erreur d’écriture.
 - Imports par nom de paquet depuis les `nck_modules` du fichier et de ses parents, puis `~/.nck/paquets` ; imports locaux inchangés, cache et vérification des types conservés.
-- Exécutable autonome : réintégration de `http` et `email`, nécessaires à `urllib`, dans la configuration PyInstaller.
+- Exécutable autonome : réintégration de `http` et `email`, nécessaires à `urllib`, dans la configuration PyInstaller (remplacé depuis par le binaire natif, voir « Moteur Rust »).
 - Préparation de bibliothèques avec `outils/preparer_paquet.py` : ZIP reproductibles, validation de la syntaxe et du contenu, fusion d'index, empreintes et protection des versions existantes ; `--url-base` pour préparer une publication HTTPS, sans téléversement.
 - Construction : diagnostic préalable de PyInstaller/libpython sans supprimer les anciens artefacts en cas de prérequis manquant ; validation fonctionnelle des paquets dans chaque binaire de la matrice de release, hors du dépôt et sans Python dans le PATH.
 - Guide `docs/PAQUETS.md`, bibliothèque d’exemple `exemples/paquets/maths-plus` et tests de régression.

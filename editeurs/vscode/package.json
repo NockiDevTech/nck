@@ -65,17 +65,12 @@
         "nck.commande": {
           "type": "string",
           "default": "",
-          "description": "Chemin de l'exécutable nck (ex : C:\\\\Program Files\\\\NCK\\\\nck.exe). Vide = détection automatique dans le PATH, sinon python -m nck."
-        },
-        "nck.python": {
-          "type": "string",
-          "default": "",
-          "description": "Commande Python à utiliser (ex : python3, python, C:\\\\Python312\\\\python.exe). Vide = python3 (python sous Windows)."
+          "description": "Chemin de l'exécutable nck (ex : C:\\\\Program Files\\\\NCK\\\\nck.exe). Vide = détection automatique dans le PATH."
         },
         "nck.dossierNck": {
           "type": "string",
           "default": "",
-          "description": "Dossier du dépôt nck si le paquet n'est pas installé avec pip (il sera ajouté au PYTHONPATH)."
+          "description": "Dossier du binaire nck (ex : le dossier « moteur/target/release » du dépôt). Facultatif : il est ajouté au PATH du serveur lancé."
         }
       }
     }

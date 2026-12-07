@@ -5,7 +5,7 @@ on:
   pull_request:
 
 env:
-  PYTHONUTF8: "1"
+  CARGO_TERM_COLOR: always
 
 jobs:
   tests:
@@ -13,23 +13,52 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Windows est dans la matrice depuis toujours : le moteur doit s'y
+        # compiler (chemins, séparateurs, encodage de la console).
         os: [ubuntu-latest, windows-latest]
-        python: ["3.10", "3.12"]
     steps:
+      # Le runner a déjà exécuté un arbre **obsolète** (`HEAD` sans rapport avec
+      # le commit poussé, `exemples/` réduit à 3 entrées) sans que l'étape de
+      # checkout échoue. On épingle donc le SHA de l'événement, on demande
+      # l'historique complet et on nettoie l'arbre : le test doit voir le
+      # commit qu'on vient de pousser, pas un état intermédiaire.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          filter: ""
+          clean: true
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Tests du moteur
+        shell: bash
+        run: cargo test --manifest-path moteur/Cargo.toml 2>&1 | tee sortie-tests.txt; exit ${PIPESTATUS[0]}
+      - name: Conserver la sortie des tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sortie-tests-${{ matrix.os }}
+          path: sortie-tests.txt
+      # Les journaux d'Actions ne sont pas toujours accessibles : les noms des
+      # tests en échec sont donc remontés comme **message d'erreur du step**,
+      # qui apparaît dans les annotations du run.
+      - name: Échecs dans les annotations
+        if: failure()
+        shell: bash
+        run: |
+          noms=$(grep -E "^test .* \.\.\. FAILED" sortie-tests.txt | sed 's/ \.\.\. FAILED//' | tr '\n' ' ')
+          echo "::error::tests en échec : ${noms:-voir la sortie ci-dessous}"
+          # Détail : le bloc « ---- <test> stdout ---- » du test en échec, qui
+          # porte les écarts comparés (souvent le seul moyen de voir la sortie).
+          detail=$(grep -A 40 -m1 "^---- .* stdout ----" sortie-tests.txt | tr '\n' ' ' | cut -c1-3000)
+          echo "::error::détail : ${detail:-pas de bloc de détail}"
+          tail -60 sortie-tests.txt
+      - name: Avertissements interdits
+        run: cargo build --manifest-path moteur/Cargo.toml --release
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python }}
-      - run: pip install -e .[dev] pytest-github-actions-annotate-failures
-      - name: Tests
+          python-version: "3.12"
+      - name: Vérifier les blocs ```nck
         shell: bash
         run: |
-          set -o pipefail
-          python -m pytest -q -x --tb=short 2>&1 | tee sortie_tests.txt || {
-            tail -n 12 sortie_tests.txt | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
-      - name: Vérifier les exemples
-        shell: bash
-        run: |
-          for f in exemples/*.nck exemples/*/*.nck; do python -m nck verifier "$f"; done
-      - name: Exemples de la documentation
-        run: python outils/verifier_doc.py
+          cargo build --manifest-path moteur/Cargo.toml --release --bin nck
+          python outils/verifier_doc.py

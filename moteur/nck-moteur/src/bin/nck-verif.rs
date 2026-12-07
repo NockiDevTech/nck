@@ -1,7 +1,7 @@
 //! Vérificateur JSON pour les tests de parité P2.
 //!
 //! Entrée : un objet JSON `{"programme": <AST>}` écrit par
-//! `outils/parity_verificateur.py`. Aucun crate de sérialisation externe n'est
+//! ``outils/parity_verificateur.py` (supprimé en P8)`. Aucun crate de sérialisation externe n'est
 //! requis. Le format AST utilise `type` (nom Rust/Python du nœud), les champs
 //! dataclass et les positions `ligne` / `colonne`.
 
@@ -126,6 +126,15 @@ fn option<'a>(j: &'a Json, cle: &str) -> Option<&'a Json> { get(j, cle).ok().fil
 fn texte(j: &Json) -> Result<String, String> { if let Json::String(s) = j { Ok(s.clone()) } else { Err("texte AST attendu".into()) } }
 fn usize_json(j: &Json) -> usize { match j { Json::Number(n) => n.parse().unwrap_or(0), _ => 0 } }
 fn champs_pos(j: &Json) -> (usize, usize) { (option(j, "ligne").map(usize_json).unwrap_or(0), option(j, "colonne").map(usize_json).unwrap_or(0)) }
+/// `position_nom` / `position_nom2` exportés par ``outils/arbre_vers_json.py` (supprimé en P8)`.
+fn position_ici(j: &Json, cle: &str) -> Option<(usize, usize)> {
+    match option(j, cle)? {
+        Json::Array(a) if a.len() == 2 => Some((usize_json(&a[0]), usize_json(&a[1]))),
+        _ => None,
+    }
+}
+fn pos_nom(j: &Json) -> Option<(usize, usize)> { position_ici(j, "position_nom") }
+fn pos_nom2(j: &Json) -> Option<(usize, usize)> { position_ici(j, "position_nom2") }
 fn liste(j: &Json) -> Result<&[Json], String> { if let Json::Array(a) = j { Ok(a) } else { Err("tableau AST attendu".into()) } }
 fn type_nom(j: &Json) -> Result<String, String> { texte(get(j, "type")?) }
 fn booleen(j: &Json) -> Result<bool, String> { match j { Json::Bool(b) => Ok(*b), _ => Err("booléen AST attendu".into()) } }
@@ -215,7 +224,7 @@ fn decode_expr(j: &Json) -> Result<Expr, String> {
 }
 fn decode_decl_variable(j: &Json) -> Result<DeclVariable, String> {
     let (ligne, colonne) = champs_pos(j);
-    Ok(DeclVariable { nom: texte(get(j, "nom")?)?, type_annot: annot_optionnelle(j, "type_annot")?, valeur: option(j, "valeur").map(decode_expr).transpose()?.map(Box::new), constante: option(j, "constante").map(booleen).transpose()?.unwrap_or(false), ligne, colonne })
+    Ok(DeclVariable { nom: texte(get(j, "nom")?)?, type_annot: annot_optionnelle(j, "type_annot")?, valeur: option(j, "valeur").map(decode_expr).transpose()?.map(Box::new), constante: option(j, "constante").map(booleen).transpose()?.unwrap_or(false), position_nom: pos_nom(j), ligne, colonne })
 }
 /// `DeclFonction` (méthodes de classe comprises) : `statique` et `abstraite`
 /// viennent des champs JSON, comme côté Python.
@@ -230,6 +239,7 @@ fn decode_fonction(j: &Json) -> Result<DeclFonction, String> {
         decorateurs,
         statique: option(j, "statique").map(booleen).transpose()?.unwrap_or(false),
         abstraite: option(j, "abstraite").map(booleen).transpose()?.unwrap_or(false),
+        position_nom: pos_nom(j),
         ligne, colonne,
     })
 }
@@ -249,7 +259,7 @@ fn decode_instr(j: &Json) -> Result<Instr, String> {
         "DeclVariable" => Instr::DeclVariable(decode_decl_variable(j)?),
         "ExprInstr" => Instr::ExprInstr(ExprInstr { expr: Box::new(decode_expr(get(j, "expr")?)?), ligne, colonne }),
         "Affectation" => Instr::Affectation(Affectation { cible: Box::new(decode_expr(get(j, "cible")?)?), valeur: Box::new(decode_expr(get(j, "valeur")?)?), op: texte(get(j, "op")?)?, ligne, colonne }),
-        "DeclEnum" => Instr::DeclEnum(DeclEnum { nom: texte(get(j, "nom")?)?, valeurs: liste(get(j, "valeurs")?)?.iter().map(texte).collect::<Result<Vec<_>, _>>()?, positions: Vec::new(), ligne, colonne }),
+        "DeclEnum" => Instr::DeclEnum(DeclEnum { nom: texte(get(j, "nom")?)?, valeurs: liste(get(j, "valeurs")?)?.iter().map(texte).collect::<Result<Vec<_>, _>>()?, positions: Vec::new(), position_nom: pos_nom(j), ligne, colonne }),
         "Importer" => {
             let noms = option(j, "noms").map(|n| liste(n)?.iter().map(texte).collect::<Result<Vec<_>, _>>()).transpose()?;
             Instr::Importer(Importer { chemin: texte(get(j, "chemin")?)?, alias: option(j, "alias").map(texte).transpose()?, noms, ligne, colonne })
@@ -257,7 +267,7 @@ fn decode_instr(j: &Json) -> Result<Instr, String> {
         "Bloc" => Instr::Bloc(decode_bloc(j)?),
         "Si" => Instr::Si(decode_si(j)?),
         "TantQue" => Instr::TantQue(TantQue { condition: Box::new(decode_expr(get(j, "condition")?)?), corps: decode_bloc(get(j, "corps")?)?, ligne, colonne }),
-        "Pour" => Instr::Pour(Pour { variable: texte(get(j, "variable")?)?, iterable: Box::new(decode_expr(get(j, "iterable")?)?), corps: decode_bloc(get(j, "corps")?)?, variable2: option(j, "variable2").map(texte).transpose()?, ligne, colonne }),
+        "Pour" => Instr::Pour(Pour { variable: texte(get(j, "variable")?)?, iterable: Box::new(decode_expr(get(j, "iterable")?)?), corps: decode_bloc(get(j, "corps")?)?, variable2: option(j, "variable2").map(texte).transpose()?, position_nom: pos_nom(j), position_nom2: pos_nom2(j), ligne, colonne }),
         "Selon" => Instr::Selon(Selon { sujet: Box::new(decode_expr(get(j, "sujet")?)?), cas: liste(get(j, "cas")?)?.iter().map(|c| { let (l, co) = champs_pos(c); Ok(Cas { valeurs: liste(get(c, "valeurs")?)?.iter().map(decode_expr).collect::<Result<Vec<_>, _>>()?, corps: decode_bloc(get(c, "corps")?)?, ligne: l, colonne: co }) }).collect::<Result<Vec<_>, String>>()?, sinon: option(j, "sinon").map(decode_bloc).transpose()?, ligne, colonne }),
         "Retourner" => Instr::Retourner(Retourner { valeur: option(j, "valeur").map(decode_expr).transpose()?.map(Box::new), ligne, colonne }),
         "Arreter" => Instr::Arreter(Arreter { ligne, colonne }),
@@ -271,12 +281,12 @@ fn decode_instr(j: &Json) -> Result<Instr, String> {
                 let (l, co) = champs_pos(c);
                 Ok(Champ { nom: texte(get(c, "nom")?)?, type_annot: decode_type(get(c, "type_annot")?)?, defaut: option(c, "defaut").map(decode_expr).transpose()?.map(Box::new), ligne: l, colonne: co })
             }).collect::<Result<Vec<_>, String>>()?;
-            Instr::DeclClasse(DeclClasse { nom: texte(get(j, "nom")?)?, parent: option(j, "parent").map(texte).transpose()?, champs, methodes, constantes, ligne, colonne })
+            Instr::DeclClasse(DeclClasse { nom: texte(get(j, "nom")?)?, parent: option(j, "parent").map(texte).transpose()?, champs, methodes, constantes, position_nom: pos_nom(j), ligne, colonne })
         },
-        "Essayer" => Instr::Essayer(Essayer { corps: decode_bloc(get(j, "corps")?)?, clauses: liste(get(j, "clauses")?)?.iter().map(|c| { let (l, co) = champs_pos(c); Ok(Attraper { variable: texte(get(c, "variable")?)?, type_annot: option(c, "type_annot").map(decode_type).transpose()?, corps: decode_bloc(get(c, "corps")?)?, ligne: l, colonne: co }) }).collect::<Result<Vec<_>, String>>()?, enfin: option(j, "enfin").map(decode_bloc).transpose()?, ligne, colonne }),
+        "Essayer" => Instr::Essayer(Essayer { corps: decode_bloc(get(j, "corps")?)?, clauses: liste(get(j, "clauses")?)?.iter().map(|c| { let (l, co) = champs_pos(c); Ok(Attraper { variable: texte(get(c, "variable")?)?, type_annot: option(c, "type_annot").map(decode_type).transpose()?, corps: decode_bloc(get(c, "corps")?)?, position_nom: pos_nom(c), ligne: l, colonne: co }) }).collect::<Result<Vec<_>, String>>()?, enfin: option(j, "enfin").map(decode_bloc).transpose()?, ligne, colonne }),
         "DeclMultiple" => {
             let positions = liste(get(j, "positions")?)?.iter().map(|p| { let t = liste(p)?; Ok((usize_json(&t[0]), usize_json(&t[1]))) }).collect::<Result<Vec<(usize, usize)>, String>>()?;
-            Instr::DeclMultiple(DeclMultiple { noms: liste(get(j, "noms")?)?.iter().map(texte).collect::<Result<Vec<_>, _>>()?, valeurs: liste(get(j, "valeurs")?)?.iter().map(decode_expr).collect::<Result<Vec<_>, _>>()?, constante: option(j, "constante").map(booleen).transpose()?.unwrap_or(false), positions, ligne, colonne })
+            Instr::DeclMultiple(DeclMultiple { noms: liste(get(j, "noms")?)?.iter().map(texte).collect::<Result<Vec<_>, _>>()?, valeurs: liste(get(j, "valeurs")?)?.iter().map(decode_expr).collect::<Result<Vec<_>, _>>()?, constante: option(j, "constante").map(booleen).transpose()?.unwrap_or(false), positions, position_nom: pos_nom(j), ligne, colonne })
         },
         "AffectationMultiple" => Instr::AffectationMultiple(AffectationMultiple { cibles: liste(get(j, "cibles")?)?.iter().map(decode_expr).collect::<Result<Vec<_>, _>>()?, valeurs: liste(get(j, "valeurs")?)?.iter().map(decode_expr).collect::<Result<Vec<_>, _>>()?, ligne, colonne }),
         _ => return Err(format!("nœud d'instruction non pris en charge par nck-verif : {typ}")),
@@ -316,7 +326,7 @@ mod tests {
     use super::*;
 
     /// Décode un `Programme` écrit à la main (l'objet interne, sans l'enveloppe
-    /// `{"programme": …}` que pose `outils/arbre_vers_json.py`).
+    /// `{"programme": …}` que pose ``outils/arbre_vers_json.py` (supprimé en P8)`).
     fn programme(brut: &str) -> Result<Programme, String> {
         decode_programme(&Lecteur::nouveau(brut).prendre()?)
     }
