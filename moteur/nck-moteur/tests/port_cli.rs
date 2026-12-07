@@ -47,6 +47,8 @@ fn normaliser(texte: &str) -> String {
 
 /// Joue un cas dans le binaire `nck` : `(stdout, stderr, code)`.
 fn jouer(cas: &Cas, dossier: &std::path::Path) -> (String, String, i64) {
+    // Diagnostic : le dossier de travail réel, présent dans le message d'échec.
+    eprintln!("cas {} : cwd = {}", cas.nom, dossier.display());
     let mut processus = Command::new(env!("CARGO_BIN_EXE_nck"));
     processus
         .args(cas.argv)
