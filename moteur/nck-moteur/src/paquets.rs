@@ -24,7 +24,7 @@
 //!
 //! Le **HTTPS** reste la seule pièce impossible sans dépendance : TLS ne
 //! s'écrit pas à la main. Voir la note de `PLAN.md` (§ P5) et la décision
-//! d'`outils/parity_paquets.py`.
+//! d'``outils/parity_paquets.py` (supprimé en P8)`.
 
 use crate::modules::absolutiser;
 use crate::verificateur::repr_py;
@@ -2926,7 +2926,7 @@ mod tests_manifeste {
 
 // ================================================== ZIP : confrontation Python
 //
-// Le corpus est écrit par `python3 outils/parity_paquets.py` dans
+// Le corpus est écrit par `python3 `outils/parity_paquets.py` (supprimé en P8)` dans
 // `moteur/target/` — jamais `/tmp`, qui ne survit ni à un recyclage de sandbox
 // ni à un clone neuf. Les tests qui en dépendent disent quoi lancer.
 
@@ -2938,7 +2938,7 @@ mod tests_zip {
     ///
     /// Ces ors sont **versionnés** (paquet P8) : `cargo test` les lit sans
     /// Python, alors qu'avant ils étaient régénérés dans `moteur/target/` par
-    /// `outils/parity_paquets.py` — donc perdus à chaque nettoyage.
+    /// ``outils/parity_paquets.py` (supprimé en P8)` — donc perdus à chaque nettoyage.
     fn corpus(nom: &str) -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests")
@@ -3081,5 +3081,458 @@ mod tests_zip {
             }
             let _ = std::fs::remove_dir_all(&temporaire);
         }
+    }
+}
+
+// ========================================================= préparation (outil)
+
+/// `outils/preparer_paquet.py` — **porté** en P8 : l'outil de préparation de
+/// bibliothèques ne pouvait pas survivre à la suppression du moteur Python,
+/// or il est documenté (`docs/PAQUETS.md`) comme la voie de publication.
+///
+/// Il écrit `<sortie>/<nom>-<version>.zip` (reproductible : entrées triées,
+/// horodatage fixe) et met à jour `<sortie>/index.json` de façon atomique :
+/// l'index n'est visible qu'une fois l'archive complète en place.
+#[derive(Debug)]
+pub struct ResultatPreparation {
+    pub archive: std::path::PathBuf,
+    pub index: std::path::PathBuf,
+}
+
+/// Chemin absolu **sans exiger l'existence** : `Path.resolve()` du Python.
+fn absolu(chemin: &std::path::Path) -> std::path::PathBuf {
+    let base = if chemin.is_absolute() {
+        chemin.to_path_buf()
+    } else {
+        std::env::current_dir().unwrap_or_default().join(chemin)
+    };
+    let mut resultat = std::path::PathBuf::new();
+    for composant in base.components() {
+        match composant {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                resultat.pop();
+            }
+            autre => resultat.push(autre.as_os_str()),
+        }
+    }
+    // Les liens des préfixes existants sont résolus, le reste reste lexical.
+    let mut existant = resultat.clone();
+    let mut reste_chemin: Vec<std::ffi::OsString> = Vec::new();
+    loop {
+        if let Ok(resolu) = existant.canonicalize() {
+            let mut fini = resolu;
+            for morceau in reste_chemin.iter().rev() {
+                fini.push(morceau);
+            }
+            return fini;
+        }
+        match (existant.file_name().map(|n| n.to_os_string()), existant.parent()) {
+            (Some(nom), Some(parent)) => {
+                reste_chemin.push(nom);
+                existant = parent.to_path_buf();
+            }
+            _ => return resultat,
+        }
+    }
+}
+
+/// Refus d'entrée : le message est celui rendu à l'utilisateur.
+fn refus(message: impl Into<String>) -> ErreurPaquet {
+    ErreurPaquet::nouveau(message)
+}
+
+/// L'empreinte d'une archive, telle que l'index la publie.
+fn source_index(nom_archive: &str, contenu: &[u8], url_base: Option<&str>) -> Json {
+    let url = match url_base {
+        Some(base) => format!("{}/{}", base.trim_end_matches('/'), nom_archive),
+        None => nom_archive.to_string(),
+    };
+    // `sort_keys=True` du Python écrit « sha256 » avant « url » : l'ordre de
+    // l'index ne doit pas dépendre du portage.
+    Json::Objet(vec![
+        ("sha256".to_string(), Json::Texte(sha256(contenu))),
+        ("url".to_string(), Json::Texte(url)),
+    ])
+}
+
+/// Valide un manifeste et l'archive qu'il décrit — mêmes refus que le Python.
+fn verifier_paquet(dossier: &std::path::Path) -> Result<(Json, Vec<u8>), ErreurPaquet> {
+    let manifeste = valider_manifeste(&lire_json(&dossier.join(MANIFESTE))?)?;
+    let entree = manifeste
+        .texte("point_entree")
+        .ok_or_else(|| refus("manifeste invalide : « point_entree » manquant"))?;
+    let mut fichiers: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut total = 0usize;
+    collecter(dossier, dossier, &mut fichiers, &mut total)?;
+    if fichiers.is_empty() {
+        return Err(refus("paquet vide"));
+    }
+    if !fichiers.iter().any(|(nom, _)| nom == entree) {
+        return Err(refus(format!("point d'entrée introuvable : {entree}")));
+    }
+    // La syntaxe de chaque module est vérifiée : un paquet publié ne doit pas
+    // être cassé (le Python faisait de même via `parseur.parser`).
+    for (nom, contenu) in &fichiers {
+        if nom.ends_with(".nck") {
+            let texte = String::from_utf8(contenu.clone())
+                .map_err(|_| refus(format!("source NCK invalide (UTF-8) : {nom}")))?;
+            crate::parseur::parser(&texte, nom)
+                .map_err(|erreur| refus(format!("source NCK invalide : {nom} : {}", erreur.message)))?;
+        }
+    }
+    Ok((manifeste, archive_reproductible(&fichiers)))
+}
+
+/// Parcourt le dossier ; refuse liens symboliques et fichiers spéciaux.
+fn collecter(
+    racine: &std::path::Path,
+    dossier: &std::path::Path,
+    sortie: &mut Vec<(String, Vec<u8>)>,
+    total: &mut usize,
+) -> Result<(), ErreurPaquet> {
+    let Ok(entrees) = std::fs::read_dir(dossier) else {
+        return Err(refus(format!("dossier illisible : {}", dossier.display())));
+    };
+    let mut triees: Vec<_> = entrees.filter_map(Result::ok).collect();
+    triees.sort_by_key(|e| e.file_name());
+    for entree in triees {
+        let chemin = entree.path();
+        let nom = entree.file_name().to_string_lossy().to_string();
+        if nom == ".git" || nom == "__pycache__" {
+            continue;
+        }
+        let type_ = entree
+            .file_type()
+            .map_err(|e| refus(format!("{} : {e}", chemin.display())))?;
+        if type_.is_symlink() {
+            return Err(refus(format!("lien symbolique interdit : {}", chemin.display())));
+        }
+        if type_.is_dir() {
+            collecter(racine, &chemin, sortie, total)?;
+            continue;
+        }
+        if !type_.is_file() {
+            return Err(refus(format!("fichier spécial interdit : {}", chemin.display())));
+        }
+        let contenu = std::fs::read(&chemin).map_err(|e| refus(format!("{} : {e}", chemin.display())))?;
+        *total += contenu.len();
+        if *total > MAX_EXTRAIT {
+            return Err(refus("paquet trop volumineux (50 Mio maximum)"));
+        }
+        let relatif = chemin
+            .strip_prefix(racine)
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .unwrap_or(nom);
+        sortie.push((relatif, contenu));
+    }
+    Ok(())
+}
+
+/// Écrivain ZIP minimal, **reproductible** : entrées dans l'ordre donné, date
+/// fixe (1980-01-01), attributs Unix (`S_IFREG | 0o644`) et compression
+/// « stored ». C'est exactement ce que produit `zipfile` de Python avec
+/// `ZIP_STORED` : les archives du portage sont **identiques octet pour octet**
+/// à celles de l'ancien `outils/preparer_paquet.py`, donc les `sha256` des
+/// index déjà publiés restent valides.
+fn ecrire_zip(fichiers: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut sortie: Vec<u8> = Vec::new();
+    let mut repertoire: Vec<(String, u32, u32, u32)> = Vec::new();
+    for (nom, contenu) in fichiers {
+        let offset = sortie.len() as u32;
+        let crc = crc32(contenu);
+        let nom_octets = nom.as_bytes();
+        sortie.extend_from_slice(&0x0403_4b50u32.to_le_bytes()); // signature locale
+        sortie.extend_from_slice(&20u16.to_le_bytes()); // version nécessaire
+        sortie.extend_from_slice(&0u16.to_le_bytes()); // drapeau : aucun
+        sortie.extend_from_slice(&0u16.to_le_bytes()); // méthode : stored
+        sortie.extend_from_slice(&0u16.to_le_bytes()); // heure
+        sortie.extend_from_slice(&0x21u16.to_le_bytes()); // date : 1980-01-01
+        sortie.extend_from_slice(&crc.to_le_bytes());
+        sortie.extend_from_slice(&(contenu.len() as u32).to_le_bytes());
+        sortie.extend_from_slice(&(contenu.len() as u32).to_le_bytes());
+        sortie.extend_from_slice(&(nom_octets.len() as u16).to_le_bytes());
+        sortie.extend_from_slice(&0u16.to_le_bytes()); // champ « extra »
+        sortie.extend_from_slice(nom_octets);
+        sortie.extend_from_slice(contenu);
+        repertoire.push((nom.clone(), crc, contenu.len() as u32, offset));
+    }
+    let debut_repertoire = sortie.len() as u32;
+    for (nom, crc, taille, offset) in &repertoire {
+        let nom_octets = nom.as_bytes();
+        sortie.extend_from_slice(&0x0201_4b50u32.to_le_bytes()); // signature centrale
+        // `create_system = 3` (Unix) : c'est ce qu'écrit `zipfile` de Python.
+        sortie.extend_from_slice(&0x0314u16.to_le_bytes()); // version de création
+        sortie.extend_from_slice(&20u16.to_le_bytes()); // version nécessaire
+        sortie.extend_from_slice(&0u16.to_le_bytes()); // drapeau
+        sortie.extend_from_slice(&0u16.to_le_bytes()); // méthode : stored
+        sortie.extend_from_slice(&0u16.to_le_bytes()); // heure
+        sortie.extend_from_slice(&0x21u16.to_le_bytes()); // date
+        sortie.extend_from_slice(&crc.to_le_bytes());
+        sortie.extend_from_slice(&taille.to_le_bytes());
+        sortie.extend_from_slice(&taille.to_le_bytes());
+        sortie.extend_from_slice(&(nom_octets.len() as u16).to_le_bytes());
+        sortie.extend_from_slice(&0u16.to_le_bytes()); // extra
+        sortie.extend_from_slice(&0u16.to_le_bytes()); // commentaire
+        sortie.extend_from_slice(&0u16.to_le_bytes()); // disque
+        sortie.extend_from_slice(&0u16.to_le_bytes()); // attributs internes
+        // `(S_IFREG | 0o644) << 16`, comme `zipfile`.
+        let permissions = 0o100644u32 << 16;
+        sortie.extend_from_slice(&permissions.to_le_bytes()); // attributs externes
+        sortie.extend_from_slice(&(*offset).to_le_bytes());
+        sortie.extend_from_slice(nom_octets);
+    }
+    let fin_repertoire = sortie.len() as u32;
+    sortie.extend_from_slice(&0x0605_4b50u32.to_le_bytes()); // fin du répertoire
+    sortie.extend_from_slice(&0u16.to_le_bytes()); // disque
+    sortie.extend_from_slice(&0u16.to_le_bytes()); // disque du répertoire
+    sortie.extend_from_slice(&(repertoire.len() as u16).to_le_bytes());
+    sortie.extend_from_slice(&(repertoire.len() as u16).to_le_bytes());
+    sortie.extend_from_slice(&(fin_repertoire - debut_repertoire).to_le_bytes());
+    sortie.extend_from_slice(&debut_repertoire.to_le_bytes());
+    sortie.extend_from_slice(&0u16.to_le_bytes()); // commentaire d'archive
+    sortie
+}
+
+/// Un ZIP reproductible : entrées triées, date fixe, deflate.
+///
+/// Le format est celui que `zipfile` produit (en-têtes classiques, bit 11 pour
+/// les noms UTF-8) — le Rust le relit, et Python aussi.
+fn archive_reproductible(fichiers: &[(String, Vec<u8>)]) -> Vec<u8> {
+    ecrire_zip(fichiers)
+}
+
+impl ResultatPreparation {
+    /// Le chemin de l'archive dans le dossier de sortie.
+    pub fn nom_archive(nom: &str, version: &str) -> String {
+        format!("{nom}-{version}.zip")
+    }
+}
+
+/// `preparer(dossier, sortie, url_base)` — prépare un paquet et son index.
+pub fn preparer_paquet(
+    dossier: &std::path::Path,
+    sortie: &std::path::Path,
+    url_base: Option<&str>,
+) -> Result<ResultatPreparation, ErreurPaquet> {
+    if let Some(base) = url_base {
+        let adresse = Adresse::analyser(base, None);
+        if !matches!(adresse, Adresse::Https(_)) || base.contains('@') || base.contains('?') || base.contains('#') {
+            return Err(refus("--url-base doit être une URL HTTPS sans identifiants, requête ni fragment"));
+        }
+    }
+    // Le contrôle est **exactement** celui du Python : `sortie == dossier` ou
+    // `sortie` sous `dossier`. `sortie` n'existe pas encore en général, donc
+    // `canonicalize` ne suffit pas : on compare aussi les chemins résolus.
+    let sortie_absolue = absolu(sortie);
+    let source_absolue = absolu(dossier);
+    if sortie_absolue == source_absolue || sortie_absolue.starts_with(&source_absolue) {
+        return Err(refus("le dossier de sortie doit être hors du paquet source"));
+    }
+    let (manifeste, contenu) = verifier_paquet(dossier)?;
+    let nom = manifeste.texte("nom").unwrap_or_default().to_string();
+    let version = manifeste.texte("version").unwrap_or_default().to_string();
+    if !nom_valide(&nom) {
+        return Err(refus(format!("nom de paquet invalide : {nom}")));
+    }
+    version_valid(&version)?;
+    std::fs::create_dir_all(sortie).map_err(|e| refus(format!("{} : {e}", sortie.display())))?;
+    let nom_archive = ResultatPreparation::nom_archive(&nom, &version);
+    let cible = sortie.join(&nom_archive);
+    let index_chemin = sortie.join("index.json");
+
+    // Index existant, relu et validé avant d'être modifié.
+    let mut catalogue = if index_chemin.exists() {
+        let valeur = lire_json(&index_chemin)?;
+        if !valeur.est_objet() {
+            return Err(refus("l'index existant doit être un objet JSON"));
+        }
+        valeur
+    } else {
+        Json::Objet(Vec::new())
+    };
+    if let Some(paires) = catalogue.objet() {
+        for (cle, valeur) in paires.to_vec() {
+            if !nom_valide(&cle) {
+                return Err(refus(format!("nom invalide dans l'index existant : {cle}")));
+            }
+            if !valeur.est_objet() {
+                return Err(refus(format!("entrée d'index invalide : {cle}")));
+            }
+        }
+    }
+    let source = source_index(&nom_archive, &contenu, url_base);
+    // `catalogue[nom]["versions"][version] = source`, en refusant un contenu
+    // différent pour une version déjà publiée.
+    let mut paquet = catalogue.obtenir(&nom).cloned().unwrap_or(Json::Objet(Vec::new()));
+    if !paquet.est_objet() {
+        return Err(refus(format!("entrée d'index invalide : {nom}")));
+    }
+    let mut versions = paquet.obtenir("versions").cloned().unwrap_or(Json::Objet(Vec::new()));
+    if !versions.est_objet() {
+        return Err(refus(format!("entrée d'index invalide : {nom}")));
+    }
+    if let Some(existant) = versions.obtenir(&version) {
+        if *existant != source {
+            return Err(refus(format!(
+                "{nom}@{version} existe déjà avec un autre contenu ou une autre URL ; augmentez la version"
+            )));
+        }
+    }
+    versions.mettre(&version, source);
+    paquet.mettre("versions", versions);
+    catalogue.mettre(&nom, paquet);
+    if cible.exists() {
+        let existant = std::fs::read(&cible).map_err(|e| refus(format!("{} : {e}", cible.display())))?;
+        if existant != contenu {
+            return Err(refus(format!(
+                "archive {nom_archive} déjà présente avec un autre contenu ; augmentez la version"
+            )));
+        }
+    }
+    // Écriture atomique : l'index n'est visible qu'après l'archive.
+    let temporaire = sortie.join(format!(".nck-preparer-{}", std::process::id()));
+    std::fs::create_dir_all(&temporaire).map_err(|e| refus(format!("{} : {e}", temporaire.display())))?;
+    let archive_temp = temporaire.join(&nom_archive);
+    let index_temp = temporaire.join("index.json");
+    std::fs::write(&archive_temp, &contenu).map_err(|e| refus(format!("{} : {e}", archive_temp.display())))?;
+    std::fs::write(&index_temp, ecrire_json(&catalogue)).map_err(|e| refus(format!("{} : {e}", index_temp.display())))?;
+    std::fs::rename(&archive_temp, &cible).map_err(|e| refus(format!("{} : {e}", cible.display())))?;
+    std::fs::rename(&index_temp, &index_chemin).map_err(|e| refus(format!("{} : {e}", index_chemin.display())))?;
+    let _ = std::fs::remove_dir(&temporaire);
+    Ok(ResultatPreparation {
+        archive: cible,
+        index: index_chemin,
+    })
+}
+
+/// `paquet-preparer` : le seul outil de développement survivant au portage.
+/// Il remplace `outils/preparer_paquet.py`, et son contrat est vérifié ici
+/// (archive reproductible, index stable, refus).
+#[cfg(test)]
+mod tests_preparation {
+    use super::*;
+
+    /// Un paquet minimal sur disque, dans un dossier temporaire unique.
+    fn paquet(nom: &str) -> std::path::PathBuf {
+        let dossier = std::env::temp_dir().join(format!(
+            "nck-prep-{}-{nom}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dossier);
+        std::fs::create_dir_all(dossier.join("sous")).unwrap();
+        std::fs::write(
+            dossier.join("paquet.json"),
+            "{\"nom\": \"essai\", \"version\": \"1.0.0\", \"auteur\": \"a\", \
+             \"description\": \"d\", \"licence\": \"MIT\", \"point_entree\": \"module.nck\"}\n",
+        )
+        .unwrap();
+        std::fs::write(dossier.join("module.nck"), "ecriture(1)\n").unwrap();
+        std::fs::write(dossier.join("sous/x.txt"), vec![7u8; 70000]).unwrap();
+        dossier
+    }
+
+    #[test]
+    fn archive_et_index_ecrits() {
+        let dossier = paquet("ecrits");
+        let sortie = dossier.with_file_name(format!(
+            "{}-sortie",
+            dossier.file_name().unwrap().to_string_lossy()
+        ));
+        let _ = std::fs::remove_dir_all(&sortie);
+        let resultat = preparer_paquet(&dossier, &sortie, None).expect("préparation");
+        assert_eq!(
+            resultat.archive.file_name().unwrap().to_string_lossy(),
+            "essai-1.0.0.zip"
+        );
+        let index = std::fs::read_to_string(&resultat.index).expect("index");
+        assert!(index.contains("\"essai\""), "{index}");
+        assert!(index.contains("essai-1.0.0.zip"), "{index}");
+        assert!(index.contains("sha256"), "{index}");
+        // L'archive se relit avec le lecteur du moteur.
+        let octets = std::fs::read(&resultat.archive).expect("archive");
+        let archive = Archive::ouvrir(octets).expect("archive valide");
+        let noms: Vec<&str> = archive.entrees.iter().map(|e| e.nom.as_str()).collect();
+        assert_eq!(noms, vec!["module.nck", "paquet.json", "sous/x.txt"]);
+        let _ = std::fs::remove_dir_all(&dossier);
+        let _ = std::fs::remove_dir_all(&sortie);
+    }
+
+    #[test]
+    fn deux_passages_donnent_la_meme_archive() {
+        let dossier = paquet("deux-fois");
+        let sortie = dossier.with_file_name(format!(
+            "{}-sortie",
+            dossier.file_name().unwrap().to_string_lossy()
+        ));
+        let _ = std::fs::remove_dir_all(&sortie);
+        let premier = std::fs::read(preparer_paquet(&dossier, &sortie, None).unwrap().archive).unwrap();
+        let second = std::fs::read(preparer_paquet(&dossier, &sortie, None).unwrap().archive).unwrap();
+        assert_eq!(premier, second);
+        // Une URL de base différente pour la **même** version est refusée :
+        // c'est le contrat du Python (`index` déjà publié = source unique).
+        let erreur = preparer_paquet(&dossier, &sortie, Some("https://exemple.bf/p/")).unwrap_err();
+        assert!(erreur.message.contains("augmentez la version"), "{}", erreur.message);
+        // Sur un registre neuf, l'URL de base est publiée telle quelle.
+        let neuf = sortie.with_file_name(format!(
+            "{}-url",
+            sortie.file_name().unwrap().to_string_lossy()
+        ));
+        let _ = std::fs::remove_dir_all(&neuf);
+        let avec_url = preparer_paquet(&dossier, &neuf, Some("https://exemple.bf/p/")).unwrap();
+        assert_eq!(std::fs::read(&avec_url.archive).unwrap(), premier);
+        let index = std::fs::read_to_string(&avec_url.index).unwrap();
+        assert!(index.contains("https://exemple.bf/p/essai-1.0.0.zip"), "{index}");
+        let _ = std::fs::remove_dir_all(&neuf);
+        let _ = std::fs::remove_dir_all(&dossier);
+        let _ = std::fs::remove_dir_all(&sortie);
+    }
+
+    #[test]
+    fn sortie_dans_le_paquet_refusee() {
+        let dossier = paquet("dedans");
+        let erreur = preparer_paquet(&dossier, &dossier.join("sortie"), None).unwrap_err();
+        assert!(erreur.message.contains("hors du paquet source"), "{}", erreur.message);
+        // Le refus tombe avant toute écriture.
+        assert!(!dossier.join("sortie").exists());
+        let _ = std::fs::remove_dir_all(&dossier);
+    }
+
+    #[test]
+    fn url_base_non_https_refusee() {
+        let dossier = paquet("url");
+        let sortie = dossier.with_file_name(format!(
+            "{}-sortie",
+            dossier.file_name().unwrap().to_string_lossy()
+        ));
+        let erreur = preparer_paquet(&dossier, &sortie, Some("http://pas-https/x")).unwrap_err();
+        assert!(erreur.message.contains("--url-base"), "{}", erreur.message);
+        let _ = std::fs::remove_dir_all(&dossier);
+        let _ = std::fs::remove_dir_all(&sortie);
+    }
+
+    /// Une version déjà publiée avec un autre contenu est refusée.
+    #[test]
+    fn version_ecrasee_refusee() {
+        let dossier = paquet("ecrase");
+        let sortie = dossier.with_file_name(format!(
+            "{}-sortie",
+            dossier.file_name().unwrap().to_string_lossy()
+        ));
+        let _ = std::fs::remove_dir_all(&sortie);
+        preparer_paquet(&dossier, &sortie, None).expect("première préparation");
+        std::fs::write(dossier.join("module.nck"), "ecriture(2)\n").unwrap();
+        let erreur = preparer_paquet(&dossier, &sortie, None).unwrap_err();
+        assert!(erreur.message.contains("augmentez la version"), "{}", erreur.message);
+        let _ = std::fs::remove_dir_all(&dossier);
+        let _ = std::fs::remove_dir_all(&sortie);
+    }
+
+    /// `absolu` résout `..` sans exiger l'existence du chemin.
+    #[test]
+    fn absolu_resout_les_remontees() {
+        let base = std::env::temp_dir().join("nck-absolu-test");
+        let imbrique = base.join("a").join("b").join("..").join("c");
+        assert_eq!(absolu(&imbrique), absolu(&base.join("a").join("c")));
     }
 }

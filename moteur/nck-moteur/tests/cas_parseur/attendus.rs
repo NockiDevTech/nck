@@ -1,6 +1,6 @@
 //! CAS DU PARSEUR (paquet P1) — **fichier généré, ne pas éditer à la main**.
 //!
-//! Régénérer avec : `python3 outils/fix_parseur.py`.
+//! Régénérer avec : `python3 `outils/fix_parseur.py` (supprimé en P8)`.
 //!
 //! Chaque entrée porte le source NCK **et l'attendu produit par le parseur de
 //! référence** (`nck/parseur.py`) : l'AST complète (positions comprises) pour
@@ -9,7 +9,7 @@
 //! (`src/parseur.rs`) et compare.
 //!
 //! Le corpus complet (exemples + cas des autres paquets) est comparé en continu
-//! par `outils/parity_parseur.py` (AST au format JSON du binaire `nck-arbre`).
+//! par ``outils/parity_parseur.py` (supprimé en P8)` (AST au format JSON du binaire `nck-arbre`).
 //!
 //! Les attributs dynamiques posés par `parseur.py` (`position_nom`,
 //! `position_nom2`, `ligne_fin`) n'existent pas dans l'AST gelé `arbre.rs`

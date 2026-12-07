@@ -136,12 +136,14 @@ Le dépôt contient un exemple dans `exemples/paquets/maths-plus/`.
 Une archive ZIP doit contenir **directement** `paquet.json` et le point d'entrée,
 pas un dossier parent supplémentaire.
 
-L'outil de préparation fourni pour les développeurs produit un ZIP et un index
-local, sans rien publier sur Internet. Depuis la racine du dépôt :
+La commande `nck paquet-preparer` produit un ZIP et un index local, sans rien
+publier sur Internet :
 
 ```bash
-python outils/preparer_paquet.py exemples/paquets/maths-plus --sortie registre-local
+nck paquet-preparer exemples/paquets/maths-plus --sortie registre-local
 ```
+
+Elle affiche les deux chemins écrits puis `Aucun fichier publié en ligne.`
 
 Il vérifie le manifeste, les chemins, les fichiers et la syntaxe des sources NCK.
 Les types ne sont pas vérifiés à cette étape : ils le seront lors de l'import avec
@@ -174,8 +176,8 @@ ecrire(maths.cube(3))          // 27
 ```
 
 Puis : `nck verifier module.nck` et `nck module.nck`.
-La préparation d'archives peut se faire avec n'importe quel outil ZIP ; **Python
-n'est pas requis par le gestionnaire dans l'exécutable autonome NCK**.
+La préparation d'archives peut se faire avec n'importe quel outil ZIP ; c'est le
+binaire `nck` qui vérifie ensuite le manifeste et l'empreinte à l'installation.
 
 ## Héberger un index
 
@@ -190,7 +192,7 @@ contenu pour que les verrous existants restent utilisables.
 Pour générer les URL d'archives HTTPS à l'avance :
 
 ```bash
-python outils/preparer_paquet.py exemples/paquets/maths-plus --sortie registre-public --url-base https://github.com/NockiProgramTECH/nck-paquets/releases/download/maths-plus-v1.0.0
+nck paquet-preparer exemples/paquets/maths-plus --sortie registre-public --url-base https://github.com/NockiProgramTECH/nck-paquets/releases/download/maths-plus-v1.0.0
 ```
 
 Ce registre et cette release sont **à créer séparément**. L'outil ne fait aucun

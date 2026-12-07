@@ -7,7 +7,7 @@
 //!
 //! - Fichiers possédés (P3) : `src/interpreteur.rs`, `src/natifs.rs`,
 //!   `src/bin/nck-exec.rs`, `tests/port_interpretation.rs`,
-//!   `tests/cas_execution/**`, `outils/parity_execution.py`.
+//!   `tests/cas_execution/**`, ``outils/parity_execution.py` (supprimé en P8)`.
 //! - Contrat gelé : `pub fn executer_source(source: &str, fichier: &str) -> Result<(), ErreurNck>`
 //!   et `pub fn compiler_source(source: &str, fichier: &str) -> Result<Programme, ErreurNck>`
 //!   (miroirs de `nck/__init__.py`).

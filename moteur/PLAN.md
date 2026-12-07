@@ -627,11 +627,38 @@ de `main` : c'est la référence, pas un artefact du portage.
      le moteur dans un fil de 64 Mio ; `nck`, `nck-exec` et les tests
      passent par lui. C'est un détail du portage, invisible côté programme.
 
-- **Étapes 3 à 5 — restantes** : CI, décision `installateur/`, suppression.
-  **`installateur/` attend une décision utilisateur** : PyInstaller embarque
-  `nck/`, donc supprimer le Python impose soit de basculer l'installateur sur
-  le binaire natif, soit de le laisser en place (et P8 ne peut alors pas
-  supprimer `nck/`).
+- **Étape 3 — faite** : la CI ne passe plus par le paquet Python. `tests.yml`
+  installe `dtolnay/rust-toolchain@stable`, lance `cargo test` puis construit le
+  binaire (nécessaire à `outils/verifier_doc.py`, qui l'exécute) ; `release.yml`
+  construit le binaire et lit la version par `nck --version` ; `docs.yml`
+  n'installe plus le paquet et construit `nck` avant la vérification de la doc.
+  Les trois workflows sont validés par `yaml.safe_load`.
+
+- **Étape 4 — faite** (`installateur/`) : décision utilisateur — **binaire
+  natif**, plus de PyInstaller. `installateur/construire.py` lit la version dans
+  `src/cli.rs`, lance `cargo build --release --bin nck --bin nck-exec`, copie
+  les binaires, `exemples/`, `docs/`, `editeurs/vscode/`, la licence et le
+  README, puis fabrique l'archive. `nck.spec` et `lanceur.py` sont supprimés.
+  Build réel : `dist/nck/` = 5,0 Mio, `nck-0.13.0-linux-x64.tar.gz` = 2,0 Mio
+  (contre ~9 Mio pour PyInstaller). Le binaire tourne **sans Python** (`env -u
+  PYTHONPATH`, aucun interpréteur dans le `PATH`) et `verifier_autonome.py`
+  passe sur lui : « Validation réussie : exécution, dépendances transitives,
+  verrou, SHA-256 et désinstallation. » L'extension VS Code ne retombe plus sur
+  `python -m nck` : elle cherche le binaire (`nck.commande`, sinon `nck` du
+  `PATH`, sinon le dossier `nck.dossierNck` ajouté au `PATH`) et affiche un
+  message d'installation s'il manque. Le réglage `nck.python` disparaît.
+
+- **Étape 5 — faite** : `nck/`, `tests/`, `pyproject.toml` et les derniers
+  outils Python qui importaient le moteur sont supprimés. `outils/preparer_paquet.py`
+  est **porté**, pas perdu : `nck paquet-preparer <dossier> [--sortie D]
+  [--url-base U]` (`paquets::preparer_paquet`) produit une archive
+  **identique octet pour octet** à celle du Python — vérifié par `cmp` sur
+  `exemples/paquets/maths-plus` — et les `sha256` déjà publiés restent donc
+  valides. Six tests unitaires le couvrent (`tests_preparation`).
+  `outils/figer_ors.py` et `outils/figer_tests_nck.py` disparaissent aussi : leur
+  produit est versionné et suffit ; l'origine des corpus est rappelée dans
+  `moteur/nck-moteur/tests/ors/README.md`. Il reste `outils/verifier_doc.py`
+  (outil de doc) et `outils/pygments_nck/` (coloration du site).
 
 ## 7. Définition de « fini » (global, pour l'utilisateur)
 

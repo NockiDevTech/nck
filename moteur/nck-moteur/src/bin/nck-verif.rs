@@ -1,7 +1,7 @@
 //! Vérificateur JSON pour les tests de parité P2.
 //!
 //! Entrée : un objet JSON `{"programme": <AST>}` écrit par
-//! `outils/parity_verificateur.py`. Aucun crate de sérialisation externe n'est
+//! ``outils/parity_verificateur.py` (supprimé en P8)`. Aucun crate de sérialisation externe n'est
 //! requis. Le format AST utilise `type` (nom Rust/Python du nœud), les champs
 //! dataclass et les positions `ligne` / `colonne`.
 
@@ -126,7 +126,7 @@ fn option<'a>(j: &'a Json, cle: &str) -> Option<&'a Json> { get(j, cle).ok().fil
 fn texte(j: &Json) -> Result<String, String> { if let Json::String(s) = j { Ok(s.clone()) } else { Err("texte AST attendu".into()) } }
 fn usize_json(j: &Json) -> usize { match j { Json::Number(n) => n.parse().unwrap_or(0), _ => 0 } }
 fn champs_pos(j: &Json) -> (usize, usize) { (option(j, "ligne").map(usize_json).unwrap_or(0), option(j, "colonne").map(usize_json).unwrap_or(0)) }
-/// `position_nom` / `position_nom2` exportés par `outils/arbre_vers_json.py`.
+/// `position_nom` / `position_nom2` exportés par ``outils/arbre_vers_json.py` (supprimé en P8)`.
 fn position_ici(j: &Json, cle: &str) -> Option<(usize, usize)> {
     match option(j, cle)? {
         Json::Array(a) if a.len() == 2 => Some((usize_json(&a[0]), usize_json(&a[1]))),
@@ -326,7 +326,7 @@ mod tests {
     use super::*;
 
     /// Décode un `Programme` écrit à la main (l'objet interne, sans l'enveloppe
-    /// `{"programme": …}` que pose `outils/arbre_vers_json.py`).
+    /// `{"programme": …}` que pose ``outils/arbre_vers_json.py` (supprimé en P8)`).
     fn programme(brut: &str) -> Result<Programme, String> {
         decode_programme(&Lecteur::nouveau(brut).prendre()?)
     }

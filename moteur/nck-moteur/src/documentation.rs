@@ -189,7 +189,7 @@ mod tests_documentation {
     use crate::paquets::{analyser, Json};
 
     /// La référence vient de `nck/documentation.py` (corpus écrit par
-    /// `outils/parity_doc.py`). Chaque texte est comparé **caractère par
+    /// ``outils/parity_doc.py` (supprimé en P8)`). Chaque texte est comparé **caractère par
     /// caractère** : l'éditeur les affiche tels quels.
     fn reference() -> Json {
         let chemin = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

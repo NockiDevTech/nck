@@ -3,7 +3,7 @@
 //! Miroir de `python3 -m nck fichier args` (`nck/cli.py`) pour la seule partie
 //! **exécution** : le fichier est lu, analysé, vérifié puis exécuté ; la sortie
 //! texte, la sortie d'erreur et le code de sortie sont comparés octet à octet au
-//! moteur Python de référence par `outils/parity_execution.py`.
+//! moteur Python de référence par ``outils/parity_execution.py` (supprimé en P8)`.
 //!
 //! Conventions reprises de `cli.py` :
 //!

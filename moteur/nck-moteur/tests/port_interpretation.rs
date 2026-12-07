@@ -1,5 +1,5 @@
 //! Parité d'exécution du paquet **P3** : le moteur Rust contre les attendus
-//! extraits du moteur Python de référence (`outils/fix_execution.py`).
+//! extraits du moteur Python de référence (``outils/fix_execution.py` (supprimé en P8)`).
 //!
 //! `tests/cas_execution/attendus.json` fige, pour chacun des 22 programmes du
 //! corpus, ce que produit `python3 -m nck` : sortie standard, code de retour et
@@ -13,7 +13,7 @@
 //!
 //! Les programmes non déterministes (`horloge`, `aleatoire`, fichiers, `lire`)
 //! sont refusés à la generation du corpus par la double passe de
-//! `outils/fix_execution.py` : chaque cas est donc reproductible.
+//! ``outils/fix_execution.py` (supprimé en P8)` : chaque cas est donc reproductible.
 
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -21,7 +21,7 @@ use std::process::{Command, Stdio};
 use nck_moteur::erreurs::EspeceErreur;
 use nck_moteur::interpreteur;
 
-/// Un cas du corpus, tel que écrit par `outils/fix_execution.py`.
+/// Un cas du corpus, tel que écrit par ``outils/fix_execution.py` (supprimé en P8)`.
 #[derive(Clone)]
 struct Cas {
     nom: String,

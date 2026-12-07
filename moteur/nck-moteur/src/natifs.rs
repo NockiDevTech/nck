@@ -3627,7 +3627,7 @@ pub fn appeler_native(
 mod calibration {
     //! Banc de parité avec `nck/natifs.py`.
     //!
-    //! Lancé par `outils/parity_execution.py --natifs`, qui écrit la liste des cas
+    //! Lancé par ``outils/parity_execution.py` (supprimé en P8) --natifs`, qui écrit la liste des cas
     //! fichier et evaluate les mêmes cas des deux côtés. Sans `NCK_CALIBRE`, le
     //! test ne fait rien : il reste vert dans `cargo test` ordinaire.
 

@@ -33,7 +33,7 @@
 //! Le `trace` Python est la pile CPython (`traceback.format_exc()`). Ici c'est
 //! une pile symbolique réduite (`Erreur: message`) — même rôle pour le
 //! diagnostic, pas même texte. Le paquet `serveur` n'étant pas comparé au bit
-//! près (seul le protocole l'est, par `outils/parity_serveur.py`), cet écart
+//! près (seul le protocole l'est, par ``outils/parity_serveur.py` (supprimé en P8)`), cet écart
 //! est sans effet sur les clients.
 
 use std::collections::BTreeMap;

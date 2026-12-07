@@ -1091,7 +1091,7 @@ fn fonction_appelee(avant: &str) -> Option<(Option<String>, String)> {
 
 // ======================================== confrontation à `nck/analyse.py`
 //
-// Le corpus est écrit par `outils/parity_analyse.py` : pour chaque scène (un
+// Le corpus est écrit par ``outils/parity_analyse.py` (supprimé en P8)` : pour chaque scène (un
 // programme complet) et chaque requête (survol, complétion, signature…), la
 // réponse **exacte** du moteur Python. On compare le JSON rendu, pas quelques
 // champs : un ordre d'items différent est un écart.

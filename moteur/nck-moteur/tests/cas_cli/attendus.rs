@@ -1,5 +1,5 @@
 //! Sorties du moteur **Python de référence**, figées par
-//! `python3 outils/parity_cli.py --generer` — ne pas éditer à la main.
+//! `python3 `outils/parity_cli.py` (supprimé en P8) --generer` — ne pas éditer à la main.
 //!
 //! Soumises au binaire `nck` par `tests/port_cli.rs`. Les valeurs qui
 //! dépendent de la machine (chemin de l'installation, lignes de `info`)
@@ -15,7 +15,7 @@ pub struct Cas {
     pub code: i64,
 }
 
-/// Les cas, dans l'ordre de `outils/parity_cli.py`.
+/// Les cas, dans l'ordre de ``outils/parity_cli.py` (supprimé en P8)`.
 pub const CAS: &[Cas] = &[
     Cas {
         nom: r#"aide-generale"#,

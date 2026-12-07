@@ -1,6 +1,6 @@
 //! CAS DU VÉRIFICATEUR (paquet P2) — **fichier généré, ne pas éditer à la main**.
 //!
-//! Régénérer avec : `python3 outils/fix_verificateur.py`.
+//! Régénérer avec : `python3 `outils/fix_verificateur.py` (supprimé en P8)`.
 //!
 //! Chaque entrée = un programme NCK, son AST (sérialisé depuis le parseur
 //! Python de référence, positions comprises) et **l'attendu produit par le

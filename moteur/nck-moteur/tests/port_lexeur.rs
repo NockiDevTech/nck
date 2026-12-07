@@ -2,7 +2,7 @@
 //!
 //! Les or (messages, positions, jetons) proviennent du lexer Python de référence
 //! (`nck/lexeur.py`) ; la parité est re-vérifiée en continu contre Rust par
-//! `outils/parity_lexeur.py`.
+//! ``outils/parity_lexeur.py` (supprimé en P8)`.
 
 use std::path::PathBuf;
 

@@ -29,10 +29,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Dépendances
-        run: pip install -e . pyinstaller
+      - name: Chaîne Rust
+        uses: dtolnay/rust-toolchain@stable
       - name: Tests
-        run: pip install pytest && pytest -q
+        run: cargo test --manifest-path moteur/Cargo.toml
       - name: Construire l'exécutable
         run: python installateur/construire.py
       - name: Vérifier l'exécutable et les paquets hors du dépôt
@@ -41,7 +41,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $v = python -c "import nck; print(nck.__version__)"
+          $v = (dist/nck/nck.exe --version).Split(' ')[1]
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DVersion=$v installateur\windows\nck.iss
       - uses: actions/upload-artifact@v4
         with:

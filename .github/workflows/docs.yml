@@ -24,7 +24,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Dépendances
-        run: pip install -e . mkdocs-material ./outils/pygments_nck
+        run: pip install mkdocs-material ./outils/pygments_nck
+      - name: Chaîne Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Construire le binaire du moteur
+        run: cargo build --manifest-path moteur/Cargo.toml --release --bin nck
       - name: Vérifier les exemples de la documentation
         run: python outils/verifier_doc.py
       - name: Construire le site

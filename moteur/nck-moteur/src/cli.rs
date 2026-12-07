@@ -7,7 +7,7 @@
 //!
 //! # Parité
 //!
-//! `outils/parity_cli.py` compare `python3 -m nck …` et `nck …` commande par
+//! ``outils/parity_cli.py` (supprimé en P8)` compare `python3 -m nck …` et `nck …` commande par
 //! commande : sortie standard, sortie d'erreur et code de retour. Trois écarts
 //! sont **structurels** et normalisés par le script :
 //!
@@ -46,6 +46,7 @@ const COMMANDES: &[&str] = &[
     "installer",
     "desinstaller",
     "paquets",
+    "paquet-preparer",
     "-h",
     "--help",
     "--version",
@@ -163,7 +164,7 @@ fn dans_path(nom: &str) -> Option<String> {
 //
 // Textes d'`argparse` reproduits **tels quels** (Python 3.11, repli à 80
 // colonnes — la valeur par défaut quand la sortie n'est pas un terminal). Ils
-// viennent de `COLUMNS=80 python3 -m nck … --help` : `outils/parity_cli.py`
+// viennent de `COLUMNS=80 python3 -m nck … --help` : ``outils/parity_cli.py` (supprimé en P8)`
 // les compare octet à octet.
 
 
@@ -275,6 +276,20 @@ options:
 
 
 /// `nck paquets -h`.
+pub const AIDE_PAQUET_PREPARER: &str = r#"usage: nck paquet-preparer <dossier> [--sortie D] [--url-base U]
+
+Prépare une bibliothèque : archive reproductible et index à jour.
+Aucun fichier n'est publié en ligne.
+
+positional arguments:
+  dossier        racine du paquet (contenant paquet.json)
+
+options:
+  --sortie D     dossier du ZIP et de index.json (défaut : registre-local)
+  --url-base U   URL HTTPS du futur emplacement des ZIP
+  -h, --help     affiche cette aide
+"#;
+
 pub const AIDE_PAQUETS: &str = r#"usage: nck paquets [-h]
 
 options:
@@ -325,6 +340,13 @@ pub enum Demande {
         index: Option<String>,
     },
     Paquets,
+    /// `paquet-preparer <dossier> [--sortie D] [--url-base U]` — l'ancien
+    /// `outils/preparer_paquet.py`, porté en P8 (donne accès à la CLI).
+    PaquetPreparer {
+        dossier: String,
+        sortie: String,
+        url_base: Option<String>,
+    },
     /// `--help` / `-h` : le texte d'aide à imprimer (global ou local).
     Aide(&'static str),
     /// `--version`.
@@ -350,11 +372,64 @@ pub fn analyser(args: &[String]) -> Result<Demande, String> {
         "serveur" => sans_positionnel(reste, AIDE_SERVEUR, Demande::Serveur),
         "info" => sans_positionnel(reste, AIDE_INFO, Demande::Info),
         "paquets" => sans_positionnel(reste, AIDE_PAQUETS, Demande::Paquets),
+        "paquet-preparer" => paquet_preparer(reste),
         "init" => init(reste),
         "installer" => installer(reste),
         "desinstaller" => desinstaller(reste),
         _ => Err(inconu(reste)),
     }
+}
+
+/// `paquet-preparer` : un dossier, `--sortie`, `--url-base`.
+///
+/// C'est le seul outil de développement conservé après P8 : `docs/PAQUETS.md`
+/// le documente comme la voie de publication d'une bibliothèque, et le
+/// préparateur Python a disparu avec le moteur.
+fn paquet_preparer(reste: &[String]) -> Result<Demande, String> {
+    let mut dossier: Option<String> = None;
+    let mut sortie = "registre-local".to_string();
+    let mut url_base: Option<String> = None;
+    let mut i = 0;
+    while i < reste.len() {
+        let argument = &reste[i];
+        if argument == "-h" || argument == "--help" {
+            return Ok(Demande::Aide(AIDE_PAQUET_PREPARER));
+        }
+        if argument == "--sortie" || argument == "--url-base" {
+            let Some(valeur) = reste.get(i + 1) else {
+                return Err(format!(
+                    "argument {argument} : une valeur attendue\n{}",
+                    AIDE_PAQUET_PREPARER
+                ));
+            };
+            if argument == "--sortie" {
+                sortie = valeur.clone();
+            } else {
+                url_base = Some(valeur.clone());
+            }
+            i += 2;
+            continue;
+        }
+        if argument.starts_with("--") {
+            return Err(inconu(reste));
+        }
+        if dossier.is_some() {
+            return Err(inconu(reste));
+        }
+        dossier = Some(argument.clone());
+        i += 1;
+    }
+    let Some(dossier) = dossier else {
+        return Err(format!(
+            "paquet-preparer : dossier du paquet attendu\n{}",
+            AIDE_PAQUET_PREPARER
+        ));
+    };
+    Ok(Demande::PaquetPreparer {
+        dossier,
+        sortie,
+        url_base,
+    })
 }
 
 /// Erreur « arguments en trop » : c'est le parser **principal** qui la rend.
@@ -635,6 +710,11 @@ pub fn principal(args: &[String]) -> i32 {
         Demande::Info => commande_info(),
         Demande::Repl => repl(),
         Demande::Serveur => crate::serveur::main(),
+        Demande::PaquetPreparer {
+            dossier,
+            sortie,
+            url_base,
+        } => commande_paquet_preparer(&dossier, &sortie, url_base.as_deref()),
         Demande::Init { nom } => commande_init(nom.as_deref()),
         Demande::Paquets => commande_paquets(),
         Demande::Installer { paquet, index } => {
@@ -642,6 +722,24 @@ pub fn principal(args: &[String]) -> i32 {
         }
         Demande::Desinstaller { paquet, index } => {
             commande_installer(None, index.as_deref(), Some(paquet.as_str()))
+        }
+    }
+}
+
+/// `cli.main`, branche `paquet-preparer` : archive reproductible + index.
+fn commande_paquet_preparer(dossier: &str, sortie: &str, url_base: Option<&str>) -> i32 {
+    let dossier = std::path::Path::new(dossier);
+    let sortie = std::path::Path::new(sortie);
+    match crate::paquets::preparer_paquet(dossier, sortie, url_base) {
+        Ok(resultat) => {
+            ecrire_ligne(&format!("Archive : {}", resultat.archive.display()));
+            ecrire_ligne(&format!("Index : {}", resultat.index.display()));
+            ecrire_ligne("Aucun fichier publié en ligne.");
+            0
+        }
+        Err(erreur) => {
+            ecrire_erreur(&format!("Erreur : {}", erreur.message));
+            1
         }
     }
 }

@@ -116,21 +116,26 @@ Les exemples et la documentation sont fournis avec l'installation (`exemples/`, 
 
 ## Pour les développeurs : installer depuis le dépôt
 
-Python 3.10+ requis :
+Un chaîne **Rust** (`cargo`) requis — le moteur est un binaire natif :
 
 ```bash
 git clone https://github.com/NockiProgramTECH/nck.git
 cd nck
-pip install -e .          # commande `nck` + module `python -m nck`
-pytest                    # tests
+cd moteur && cargo build --release && cd ..
+cargo test --manifest-path moteur/Cargo.toml     # tests
+./moteur/target/release/nck exemples/essai.nck   # essai
 ```
 
 ### Construire soi-même l'exécutable et l'installateur
 
 ```bash
-pip install pyinstaller
 python installateur/construire.py        # → dist/nck/ + dist/nck-<version>-<os>-<arch>.tar.gz|zip
 ```
+
+L'installateur construit le binaire avec `cargo build --release` puis
+l'empaquette avec les exemples, la documentation et l'extension VS Code. Plus
+de PyInstaller, plus de Python embarqué : la distribution produite est un
+programme autonome.
 
 Windows, pour l'assistant `NCK-Setup.exe` — **un seul script** qui construit l'exécutable, installe Inno Setup s'il manque (via `winget`) et compile :
 
@@ -147,9 +152,7 @@ Fichiers concernés :
 
 | Fichier | Rôle |
 |---|---|
-| `installateur/nck.spec` | recette PyInstaller (exécutable `nck`, exemples, docs, extension VS Code embarqués) |
-| `installateur/lanceur.py` | point d'entrée de l'exécutable |
-| `installateur/construire.py` | construit puis archive `dist/nck/` |
+| `installateur/construire.py` | construit le binaire (`cargo build --release`) puis archive `dist/nck/` |
 | `installateur/windows/nck.iss` | assistant Windows (PATH, associations, menu contextuel, extension VS Code) |
 | `installateur/windows/construire_setup.ps1` | construit l'exécutable puis `NCK-Setup.exe` (installe Inno Setup au besoin) |
 | `installateur/installer.sh`, `installer.ps1` | installateurs en ligne de commande |

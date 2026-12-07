@@ -4,7 +4,7 @@
 //! `moteur/README.md`). Garanties de parité avec le lexer Python : mêmes
 //! jetons, mêmes valeurs, mêmes positions (ligne, colonne comptées en
 //! **caractères**) et mêmes messages d'erreur. La parité est vérifiée en live
-//! par `outils/parity_lexeur.py` (Python contre Rust) et verrouillée par les
+//! par ``outils/parity_lexeur.py` (supprimé en P8)` (Python contre Rust) et verrouillée par les
 //! tests unitaires ci-dessous et `tests/port_lexeur.rs`.
 
 use crate::erreurs::ErreurNck;

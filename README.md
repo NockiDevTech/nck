@@ -29,7 +29,7 @@ ton nombre est petit ou égal à 20
 - **Simple** : une poignée de mots-clés, des blocs ouverts par `:` et fermés par `fin`, pas de point-virgule obligatoire.
 - **Typé** : chaque variable a un type (écrit ou déduit). Les erreurs de type sont signalées **avant** l'exécution, avec la ligne, la colonne et une suggestion.
 - **Lisible** : `si`, `sinon`, `tantque`, `pour ... dans`, `fonction`, `retourner`, `vrai`, `faux`, `et`, `ou`, `non`.
-- **Rapide** : l'interpréteur compile le programme en fermetures Python plutôt que de parcourir l'arbre à chaque instruction.
+- **Rapide** : l'interpréteur compile le programme en fermetures plutôt que de parcourir l'arbre à chaque instruction.
 
 📚 **Documentation complète : [nockiprogramtech.github.io/nck](https://nockiprogramtech.github.io/nck/)** — tutoriel, guide du langage, référence, outils, exemples.
 
@@ -46,10 +46,10 @@ ton nombre est petit ou égal à 20
 Puis, dans un nouveau terminal : `nck info`.
 
 **Releases officielles : Linux x64/arm64 et Windows x64.** Le support des exécutables
-macOS est reporté ; l'installation depuis les sources avec Python reste possible,
+macOS est reporté ; la construction depuis les sources avec Rust reste possible,
 mais n'est pas validée sur macOS par la CI actuelle.
 
-Pour les développeurs (Python 3.10+) : `git clone … && cd nck && pip install -e .`
+Pour les développeurs (Rust stable) : `git clone … && cd nck && cargo build --release --manifest-path moteur/Cargo.toml`.
 
 ## Utilisation
 
@@ -66,6 +66,8 @@ nck                          # mode interactif
 nck init --nom mon-projet
 nck installer maths-plus --index /chemin/vers/index.json
 nck paquets
+# préparer soi-même une bibliothèque (aucun fichier publié en ligne) :
+nck paquet-preparer exemples/paquets/maths-plus --sortie registre-local
 ```
 
 Les bibliothèques s'importent avec `importer "maths-plus" comme maths`. Le gestionnaire
@@ -165,30 +167,37 @@ restent à construire.
 ## Structure du projet
 
 ```
-nck/
-├── lexeur.py         # texte source → jetons
-├── parseur.py        # jetons → arbre syntaxique (AST)
-├── arbre.py          # définition des nœuds de l'AST
-├── types_nck.py      # système de types (compatibilité, inférence)
-├── verificateur.py   # vérification statique des types
-├── interpreteur.py   # compilation de l'AST en fermetures + exécution
-├── natifs.py         # fonctions intégrées (ecrire, longueur, ...)
-├── gui.py            # module graphique natif (Tkinter, chargé à la demande)
-├── modules.py        # chargement des modules importés
-├── erreurs.py        # erreurs avec position
-└── cli.py            # commande `nck`
-exemples/             # programmes .nck
-tests/                # tests (pytest)
-editeurs/vscode/      # extension VS Code
-docs/                 # LANGAGE.md, NATIFS.md, EDITEUR.md
+moteur/
+├── Cargo.toml
+└── nck-moteur/
+    ├── src/
+    │   ├── lexeur.rs        # texte source → jetons
+    │   ├── parseur.rs       # jetons → arbre syntaxique (AST)
+    │   ├── arbre.rs         # définition des nœuds de l'AST
+    │   ├── types_nck.rs     # système de types (compatibilité, inférence)
+    │   ├── verificateur.rs  # vérification statique des types
+    │   ├── interpreteur.rs  # compilation de l'AST en fermetures + exécution
+    │   ├── natifs.rs        # fonctions intégrées (ecrire, longueur, ...)
+    │   ├── modules.rs       # chargement des modules importés
+    │   ├── erreurs.rs       # erreurs avec position
+    │   ├── paquets.rs       # gestionnaire de bibliothèques et index
+    │   ├── analyse.rs       # complétion, survol, définition
+    │   ├── serveur.rs       # serveur pour l'extension VS Code
+    │   └── cli.rs           # commande `nck`
+    └── tests/               # tests de bout en bout + ors figés
+exemples/                    # programmes .nck
+editeurs/vscode/             # extension VS Code
+docs/                        # LANGAGE.md, NATIFS.md, EDITEUR.md
 ```
 
 ## Développement
 
 ```bash
-pip install -e ".[dev]"
-pytest
+cargo test --manifest-path moteur/Cargo.toml
+cargo build --release --manifest-path moteur/Cargo.toml   # → moteur/target/release/nck
 ```
+
+Le moteur n'a **aucune dépendance externe** : un compilateur Rust stable suffit.
 
 Historique détaillé : [CHANGELOG.md](CHANGELOG.md). Licence MIT.
 

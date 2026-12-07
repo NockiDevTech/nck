@@ -1,12 +1,12 @@
 //! Parité de la ligne de commande — **paquet P4**.
 //!
 //! `tests/cas_cli/attendus.rs` contient, pour chaque cas de
-//! `outils/parity_cli.py`, ce que le **moteur Python de référence** produit
+//! ``outils/parity_cli.py` (supprimé en P8)`, ce que le **moteur Python de référence** produit
 //! (stdout, stderr, code de retour), figé par
-//! `python3 outils/parity_cli.py --generer`. Ce fichier les soumet au binaire
+//! `python3 `outils/parity_cli.py` (supprimé en P8) --generer`. Ce fichier les soumet au binaire
 //! `nck` et compare.
 //!
-//! La suite tourne donc **sans Python** ; `outils/parity_cli.py` refait la même
+//! La suite tourne donc **sans Python** ; ``outils/parity_cli.py` (supprimé en P8)` refait la même
 //! comparaison en live, contre le moteur de référence — c'est lui qu'il faut
 //! relancer après une modification de `nck/cli.py`.
 
@@ -18,7 +18,7 @@ mod attendus;
 use attendus::{Cas, CAS};
 
 /// Les valeurs qui dépendent de la machine, remplacées par un gabarit — même
-/// règle que [`outils/parity_cli.py`] (fonction `normaliser`).
+/// règle que [``outils/parity_cli.py` (supprimé en P8)`] (fonction `normaliser`).
 const REMPLACEMENTS: &[(&str, &str)] = &[
     ("installé : ", "installé : <exe>"),
     ("Python : ", "Python : <python>"),
