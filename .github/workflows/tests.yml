@@ -20,7 +20,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Tests du moteur
-        run: cargo test --manifest-path moteur/Cargo.toml
+        shell: bash
+        run: cargo test --manifest-path moteur/Cargo.toml 2>&1 | tee sortie-tests.txt; exit ${PIPESTATUS[0]}
+      - name: Conserver la sortie des tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sortie-tests-${{ matrix.os }}
+          path: sortie-tests.txt
       - name: Avertissements interdits
         run: cargo build --manifest-path moteur/Cargo.toml --release
       - uses: actions/setup-python@v5
