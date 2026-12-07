@@ -1143,6 +1143,51 @@ pub fn natifs() -> &'static BTreeMap<&'static str, Natif> {
         m.insert("joindre_chemin", Natif::custom("joindre_chemin", v_joindre_chemin));
         // JSON
         m.insert("vers_json", Natif::custom("vers_json", v_vers_json));
+        // -- base de données (natives ajoutées après le portage Python) ------
+        m.insert(
+            "base_ouvrir",
+            Natif::simple("base_ouvrir", vec![a(texte().clone())], entier().clone()),
+        );
+        m.insert(
+            "base_fermer",
+            Natif::simple("base_fermer", vec![a(entier().clone())], rien().clone()),
+        );
+        m.insert(
+            "base_executer",
+            Natif::simple(
+                "base_executer",
+                vec![
+                    a(entier().clone()),
+                    a(texte().clone()),
+                    a(liste_de(quelconque())),
+                ],
+                entier().clone(),
+            ),
+        );
+        m.insert(
+            "base_lire",
+            Natif::simple(
+                "base_lire",
+                vec![
+                    a(entier().clone()),
+                    a(texte().clone()),
+                    a(liste_de(quelconque())),
+                ],
+                liste_de(&dico_de(texte(), quelconque())),
+            ),
+        );
+        m.insert(
+            "base_derniere_erreur",
+            Natif::simple("base_derniere_erreur", vec![], texte().clone()),
+        );
+        m.insert(
+            "base_dernier_identifiant",
+            Natif::simple("base_dernier_identifiant", vec![a(entier().clone())], entier().clone()),
+        );
+        m.insert(
+            "base_version",
+            Natif::simple("base_version", vec![], texte().clone()),
+        );
         m.insert("depuis_json", Natif::simple("depuis_json", vec![a(texte().clone())], quelconque().clone()));
         // date et heure
         m.insert("maintenant", Natif::simple("maintenant", vec![], reel().clone()));

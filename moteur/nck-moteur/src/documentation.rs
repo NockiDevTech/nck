@@ -15,6 +15,48 @@
 // Table générée depuis le module de référence (`NATIFS_DOC` 80 entrées,
 // `MOTS_CLES_DOC`, `TYPES_DOC`, `METHODES_PAR_TYPE`).
 
+/// Documentation des natives **ajoutées après le portage Python**.
+///
+/// Elles ne figurent pas dans `NATIFS_DOC` : `reference.json` (corpus du
+/// moteur Python, figé) contient exactement 80 entrées, et deux tests
+/// vérifient cette parité. Les natives de base de données sont donc
+/// documentées à part — l'éditeur les affiche quand même, puisque
+/// [`natifs_doc`] consulte les deux tables.
+pub fn natifs_doc_ajouts(nom: &str) -> Option<(&'static str, &'static str)> {
+    let entree = match nom {
+        "base_ouvrir" => (
+            "base_ouvrir(chemin: texte) -> entier",
+            "Ouvre (ou crée) une base SQLite et rend son identifiant de connexion. Erreur attrapable si la bibliothèque SQLite est absente.",
+        ),
+        "base_fermer" => (
+            "base_fermer(identifiant: entier) -> rien",
+            "Ferme une connexion ouverte par `base_ouvrir`.",
+        ),
+        "base_executer" => (
+            "base_executer(identifiant: entier, sql: texte, parametres: liste = []) -> entier",
+            "Exécute une instruction sans résultat (CREATE, INSERT…) et rend le nombre de lignes modifiées. Les paramètres sont liés, jamais concaténés.",
+        ),
+        "base_lire" => (
+            "base_lire(identifiant: entier, sql: texte, parametres: liste = []) -> liste<dico<texte, quelconque>>",
+            "Exécute une requête et rend les lignes sous forme de dictionnaires colonne → valeur (INTEGER → entier, FLOAT → reel, TEXT → texte, NULL → nul).",
+        ),
+        "base_derniere_erreur" => (
+            "base_derniere_erreur() -> texte",
+            "Dernier message d'erreur produit par les natives de base de données.",
+        ),
+        "base_dernier_identifiant" => (
+            "base_dernier_identifiant(identifiant: entier) -> entier",
+            "Clé auto-incrémentée de la dernière insertion (`last_insert_rowid`).",
+        ),
+        "base_version" => (
+            "base_version() -> texte",
+            "Version de SQLite chargée. Erreur attrapable si la bibliothèque est absente.",
+        ),
+        _ => return None,
+    };
+    Some(entree)
+}
+
 /// `NATIFS_DOC` : `nom -> (signature, description)`.
 pub fn natifs_doc(nom: &str) -> Option<(&'static str, &'static str)> {
     let entree = match nom {
@@ -98,7 +140,8 @@ pub fn natifs_doc(nom: &str) -> Option<(&'static str, &'static str)> {
         "variable_env" => ("variable_env(nom: texte, defaut: texte = \"\") -> texte", "Valeur d'une variable d'environnement."),
         "quitter" => ("quitter(code: entier = 0) -> rien", "Arrête le programme avec le code de sortie donné."),
         "verifier" => ("verifier(condition: booleen, message: texte = \"assertion échouée\") -> rien", "Lève une erreur (attrapable) si la condition est fausse."),
-        _ => return None,
+        // Natives ajoutées après le portage : consultées en dernier.
+        _ => return natifs_doc_ajouts(nom),
     };
     Some(entree)
 }

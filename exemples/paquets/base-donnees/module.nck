@@ -1,0 +1,239 @@
+// base-donnees — SQLite depuis NCK.
+//
+// Enveloppe objet des natives `base_*` du moteur. Une `BaseDonnees` garde son
+// identifiant de connexion et propose une API sûre : requêtes préparées
+// (paramètres liés, jamais de concaténation SQL), résultats typés, et
+// transactions avec clôture garantie.
+//
+//     depuis "base-donnees" importer BaseDonnees
+//
+//     variable b = BaseDonnees.ouvrir("app.db")
+//     b.executer("CREATE TABLE IF NOT EXISTS clients (id INTEGER PRIMARY KEY, nom TEXT, solde REAL)")
+//     b.inserer("clients", {"nom": "Awa", "solde": 1250.5})
+//     pour client dans b.lire("SELECT * FROM clients"):
+//         ecrire(client["nom"], client["solde"])
+//     fin
+//     b.fermer()
+
+classe ErreurBase herite Erreur:
+    code: texte = "base"
+fin
+
+classe BaseDonnees:
+    _id: entier
+    _ouverte: booleen = vrai
+
+    // -- cycle de vie ------------------------------------------------------
+    statique fonction ouvrir(chemin: texte) -> BaseDonnees:
+        variable identifiant = base_ouvrir(chemin)
+        variable b = BaseDonnees(identifiant, vrai)
+        b.valider()
+        retourner b
+    fin
+
+    statique fonction memoire() -> BaseDonnees:
+        retourner BaseDonnees.ouvrir(":memory:")
+    fin
+
+    /// Une base mémoire pour les tests : elle disparaît à la fermeture.
+    fonction valider():
+        si (non soi._ouverte):
+            lever ErreurBase("cette base est fermée")
+        fin
+    fin
+
+    fonction identifiant() -> entier: retourner soi._id
+    fonction est_ouverte() -> booleen: retourner soi._ouverte
+
+    fonction fermer():
+        si (soi._ouverte):
+            base_fermer(soi._id)
+            soi._ouverte = faux
+        fin
+    fin
+
+    // -- exécution ---------------------------------------------------------
+    /// Instruction sans résultat (CREATE, INSERT, UPDATE, DELETE…).
+    /// Rend le nombre de lignes modifiées.
+    fonction executer(sql: texte, parametres: liste<quelconque> = []) -> entier:
+        soi._exiger_ouverte()
+        retourner base_executer(soi._id, sql, parametres)
+    fin
+
+    /// Requête avec résultat : liste de dicos colonne → valeur.
+    fonction lire(sql: texte, parametres: liste<quelconque> = []) -> liste<dico<texte, quelconque>>:
+        soi._exiger_ouverte()
+        retourner base_lire(soi._id, sql, parametres)
+    fin
+
+    /// Première ligne, ou nul.
+    fonction lire_une(sql: texte, parametres: liste<quelconque> = []) -> dico<texte, quelconque>?:
+        variable lignes = soi.lire(sql, parametres)
+        si (longueur(lignes) == 0):
+            retourner nul
+        fin
+        retourner lignes[0]
+    fin
+
+    /// Première colonne de la première ligne, ou `defaut`.
+    fonction lire_valeur(sql: texte, parametres: liste<quelconque> = [], defaut: quelconque = nul) -> quelconque:
+        variable ligne = soi.lire_une(sql, parametres)
+        si (ligne == nul):
+            retourner defaut
+        fin
+        variable valeurs_ligne = valeurs(ligne)
+        si (longueur(valeurs_ligne) == 0):
+            retourner defaut
+        fin
+        retourner valeurs_ligne[0]
+    fin
+
+    /// Nombre de lignes d'une requête `SELECT COUNT(*)`.
+    fonction compter(table: texte, condition: texte = "", parametres: liste<quelconque> = []) -> entier:
+        variable sql = "SELECT COUNT(*) AS n FROM " + table
+        si (nettoyer(condition) != ""):
+            sql = sql + " WHERE " + condition
+        fin
+        retourner entier(soi.lire_valeur(sql, parametres, 0))
+    fin
+
+    // -- raccourcis --------------------------------------------------------
+    /// `INSERT INTO table (colonnes) VALUES (…)` avec des paramètres liés.
+    /// Rend l'identifiant auto-incrémenté de la ligne.
+    fonction inserer(table: texte, colonnes: dico<texte, quelconque>) -> entier:
+        variable noms: liste<texte> = cles(colonnes)
+        variable valeurs_colonnes: liste<quelconque> = valeurs(colonnes)
+        variable marques: liste<texte> = []
+        pour i dans intervalle(longueur(noms)):
+            ajouter(marques, "?" + texte(i + 1))
+        fin
+        variable sql = "INSERT INTO " + table + " (" + joindre(noms, ", ") + ") VALUES (" + joindre(marques, ", ") + ")"
+        soi.executer(sql, valeurs_colonnes)
+        retourner base_dernier_identifiant(soi._id)
+    fin
+
+    /// `UPDATE table SET col = ?1 … WHERE condition`.
+    fonction modifier(table: texte, colonnes: dico<texte, quelconque>, condition: texte, parametres_condition: liste<quelconque> = []) -> entier:
+        variable noms: liste<texte> = cles(colonnes)
+        variable valeurs_colonnes: liste<quelconque> = valeurs(colonnes)
+        variable affectations: liste<texte> = []
+        variable tous: liste<quelconque> = []
+        variable i = 0
+        pour nom dans noms:
+            ajouter(affectations, nom + " = ?" + texte(i + 1))
+            ajouter(tous, valeurs_colonnes[i])
+            i = i + 1
+        fin
+        // Les paramètres de la condition suivent ceux des colonnes.
+        variable decalage = i
+        variable k = 0
+        pour p dans parametres_condition:
+            ajouter(tous, p)
+            k = k + 1
+        fin
+        variable sql = "UPDATE " + table + " SET " + joindre(affectations, ", ") + " WHERE " + soi._renumeroter(condition, decalage)
+        retourner soi.executer(sql, tous)
+    fin
+
+    fonction supprimer(table: texte, condition: texte, parametres: liste<quelconque> = []) -> entier:
+        retourner soi.executer("DELETE FROM " + table + " WHERE " + condition, parametres)
+    fin
+
+    // -- transactions ------------------------------------------------------
+    /// Exécute `action` dans une transaction : `COMMIT` si tout passe,
+    /// `ROLLBACK` sinon (l'erreur remonte après l'annulation).
+    fonction transaction(action: fonction<rien>):
+        soi.executer("BEGIN")
+        essayer:
+            action()
+            soi.executer("COMMIT")
+        attraper e:
+            soi.executer("ROLLBACK")
+            lever e
+        fin
+    fin
+
+    // -- introspection -----------------------------------------------------
+    fonction tables() -> liste<texte>:
+        variable lignes = soi.lire("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+        variable noms: liste<texte> = []
+        pour ligne dans lignes:
+            ajouter(noms, texte(ligne["name"]))
+        fin
+        retourner noms
+    fin
+
+    fonction colonnes(table: texte) -> liste<dico<texte, quelconque>>:
+        retourner soi.lire("PRAGMA table_info(" + table + ")")
+    fin
+
+    fonction version() -> texte:
+        retourner base_version()
+    fin
+
+    // -- interne -----------------------------------------------------------
+    fonction _exiger_ouverte():
+        si (non soi._ouverte):
+            lever ErreurBase("cette base est fermée : appelez ouvrir() pour en créer une")
+        fin
+    fin
+
+    /// Décale les `?n` d'une condition pour qu'ils suivent les colonnes du SET.
+    ///
+    /// Analyse caractère par caractère : un simple `remplacer("?1", "?3")`
+    /// corromprait `?13` en `?33`. On lit donc les chiffres qui suivent
+    /// chaque `?` et on les décale en bloc.
+    fonction _renumeroter(condition: texte, decalage: entier) -> texte:
+        si (decalage == 0):
+            retourner condition
+        fin
+        variable resultat = ""
+        variable i = 0
+        variable n = longueur(condition)
+        tantque (i < n):
+            variable c = tranche(condition, i, i + 1)
+            si (c != "?"):
+                resultat = resultat + c
+                i = i + 1
+            sinon:
+                // Lire la suite de chiffres : ?12 → 12.
+                variable j = i + 1
+                variable chiffres = ""
+                tantque (j < n):
+                    variable d = tranche(condition, j, j + 1)
+                    si (d < "0" ou d > "9"):
+                        j = n + 1        // sortie de boucle
+                    sinon:
+                        chiffres = chiffres + d
+                        j = j + 1
+                    fin
+                fin
+                si (chiffres == ""):
+                    resultat = resultat + "?"
+                    i = i + 1
+                sinon:
+                    resultat = resultat + "?" + texte(entier(chiffres) + decalage)
+                    i = i + longueur(chiffres) + 1
+                fin
+            fin
+        fin
+        retourner resultat
+    fin
+
+    fonction texte() -> texte:
+        si (non soi._ouverte):
+            retourner "BaseDonnees(fermée)"
+        fin
+        retourner f"BaseDonnees(#{soi._id}, SQLite {base_version()})"
+    fin
+fin
+
+/// Message du dernier échec SQLite (diagnostic).
+fonction derniere_erreur() -> texte:
+    retourner base_derniere_erreur()
+fin
+
+/// Version de la bibliothèque SQLite chargée.
+fonction version_sqlite() -> texte:
+    retourner base_version()
+fin

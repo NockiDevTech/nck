@@ -1,0 +1,186 @@
+// Tests du paquet `base-donnees` — à exécuter depuis ce dossier :
+//
+//     nck verifier tests.nck
+//     nck tests.nck
+//
+// Sortie attendue : « N tests, 0 échec(s) », code de sortie 0.
+//
+// Ces tests **écrivent un fichier** (`tests.db`) dans le dossier courant : il
+// est supprimé au début de chaque exécution, donc les tests sont rejouables.
+
+depuis "module.nck" importer BaseDonnees, ErreurBase, version_sqlite
+
+constante FICHIER = "tests.db"
+
+variable total = 0
+variable echecs = 0
+
+fonction egal_txt(obtenu: texte, attendu: texte):
+    total = total + 1
+    si (obtenu != attendu):
+        echecs = echecs + 1
+        ecrire(f"  ÉCHEC test {total} : attendu « {attendu} », obtenu « {obtenu} »")
+    fin
+fin
+
+fonction egal_ent(obtenu: entier, attendu: entier):
+    egal_txt(texte(obtenu), texte(attendu))
+fin
+
+fonction egal_bool(obtenu: booleen, attendu: booleen):
+    egal_txt(si obtenu alors "vrai" sinon "faux", si attendu alors "vrai" sinon "faux")
+fin
+
+fonction echec_attendu(action: fonction<rien>, quoi: texte):
+    total = total + 1
+    essayer:
+        action()
+        echecs = echecs + 1
+        ecrire(f"  ÉCHEC {quoi} : aucune erreur levée")
+    attraper ErreurBase e:
+        variable vu = e.code
+    attraper e:
+        // Une erreur SQLite non enveloppée compte aussi comme un échec
+        // attendu : le paquet laisse remonter les erreurs du moteur.
+        variable vu = e.message
+    fin
+fin
+
+si (fichier_existe(FICHIER)):
+    supprimer_fichier(FICHIER)
+fin
+
+// ---------------------------------------------------------------------------
+ecrire("Ouverture")
+// ---------------------------------------------------------------------------
+variable b = BaseDonnees.ouvrir(FICHIER)
+egal_bool(b.est_ouverte(), vrai)
+egal_bool(fichier_existe(FICHIER), vrai)
+egal_bool(nettoyer(version_sqlite()) != "", vrai)
+
+// ---------------------------------------------------------------------------
+ecrire("DDL et insertion")
+// ---------------------------------------------------------------------------
+egal_ent(b.executer("CREATE TABLE IF NOT EXISTS clients (id INTEGER PRIMARY KEY, nom TEXT, solde REAL)"), 0)
+egal_ent(b.executer("INSERT INTO clients (nom, solde) VALUES (?1, ?2)", ["Awa", 1250.5]), 1)
+egal_ent(b.executer("INSERT INTO clients (nom, solde) VALUES (?1, ?2)", ["Issa", 300]), 1)
+
+// ---------------------------------------------------------------------------
+ecrire("Lecture typée")
+// ---------------------------------------------------------------------------
+variable lignes = b.lire("SELECT id, nom, solde FROM clients ORDER BY id")
+egal_ent(longueur(lignes), 2)
+egal_ent(entier(lignes[0]["id"]), 1)
+egal_txt(texte(lignes[0]["nom"]), "Awa")
+egal_txt(texte(lignes[0]["solde"]), "1250.5")
+egal_txt(texte(lignes[1]["nom"]), "Issa")
+egal_ent(b.compter("clients"), 2)
+
+// ---------------------------------------------------------------------------
+ecrire("Filtre par paramètre lié")
+// ---------------------------------------------------------------------------
+variable riches = b.lire("SELECT nom FROM clients WHERE solde > ?1", [1000])
+egal_ent(longueur(riches), 1)
+egal_txt(texte(riches[0]["nom"]), "Awa")
+egal_ent(b.compter("clients", "solde > ?1", [1000]), 1)
+
+// ---------------------------------------------------------------------------
+ecrire("Injection neutralisée")
+// ---------------------------------------------------------------------------
+variable hostile = "x'); DROP TABLE clients; --"
+b.executer("INSERT INTO clients (nom, solde) VALUES (?1, ?2)", [hostile, 0])
+egal_ent(b.compter("clients"), 3)
+variable retrouve = b.lire("SELECT nom FROM clients WHERE solde = ?1", [0])
+egal_txt(texte(retrouve[0]["nom"]), hostile)
+
+// ---------------------------------------------------------------------------
+ecrire("Raccourcis")
+// ---------------------------------------------------------------------------
+variable id = b.inserer("clients", {"nom": "Fatou", "solde": 42})
+egal_ent(id, 4)
+egal_txt(texte(b.lire_valeur("SELECT nom FROM clients WHERE id = ?1", [id])), "Fatou")
+egal_ent(b.modifier("clients", {"solde": 99}, "nom = ?1", ["Fatou"]), 1)
+egal_txt(texte(b.lire_valeur("SELECT solde FROM clients WHERE nom = ?1", ["Fatou"])), "99.0")
+egal_ent(b.supprimer("clients", "nom = ?1", ["Fatou"]), 1)
+egal_ent(b.compter("clients"), 3)
+
+// ---------------------------------------------------------------------------
+ecrire("Lecture d'une ligne absente")
+// ---------------------------------------------------------------------------
+egal_bool(b.lire_une("SELECT * FROM clients WHERE id = ?1", [9999]) == nul, vrai)
+egal_ent(entier(b.lire_valeur("SELECT id FROM clients WHERE id = ?1", [9999], -1)), -1)
+
+// ---------------------------------------------------------------------------
+ecrire("Introspection")
+// ---------------------------------------------------------------------------
+egal_bool(contient(b.tables(), "clients"), vrai)
+egal_ent(longueur(b.colonnes("clients")), 3)
+
+// ---------------------------------------------------------------------------
+ecrire("Transactions")
+// ---------------------------------------------------------------------------
+variable ajout_kadi = fonction():
+    b.executer("INSERT INTO clients (nom, solde) VALUES (?1, ?2)", ["Kadi", 7])
+fin
+b.transaction(ajout_kadi)
+egal_ent(b.compter("clients"), 4)
+
+// Un échec dans la transaction annule tout.
+essayer:
+    variable abandon = fonction():
+        b.executer("INSERT INTO clients (nom, solde) VALUES (?1, ?2)", ["Perdu", 1])
+        lever ErreurBase("abandon volontaire")
+    fin
+    b.transaction(abandon)
+attraper ErreurBase e:
+    variable vu = e.message
+fin
+egal_ent(b.compter("clients"), 4)
+egal_ent(longueur(b.lire("SELECT nom FROM clients WHERE nom = ?1", ["Perdu"])), 0)
+
+// ---------------------------------------------------------------------------
+ecrire("Erreurs")
+// ---------------------------------------------------------------------------
+echec_attendu(fonction():
+    variable x = b.lire("SELEC * FROM clients")
+fin, "requête invalide")
+echec_attendu(fonction():
+    variable y = b.executer("INSERT INTO clients (nom) VALUES (?1, ?2)", ["un seul"])
+fin, "nombre de paramètres")
+echec_attendu(fonction():
+    variable z = b.lire("SELECT * FROM table_absente")
+fin, "table absente")
+
+// ---------------------------------------------------------------------------
+ecrire("Fermeture")
+// ---------------------------------------------------------------------------
+b.fermer()
+egal_bool(b.est_ouverte(), faux)
+echec_attendu(fonction():
+    variable w = b.lire("SELECT 1")
+fin, "base fermée")
+// Fermer deux fois ne lève pas.
+b.fermer()
+egal_bool(b.est_ouverte(), faux)
+
+// Une base mémoire ne touche pas au disque.
+variable memoire = BaseDonnees.memoire()
+memoire.executer("CREATE TABLE t (x INTEGER)")
+memoire.executer("INSERT INTO t VALUES (?1)", [7])
+egal_ent(entier(memoire.lire_valeur("SELECT x FROM t")), 7)
+memoire.fermer()
+
+// ---------------------------------------------------------------------------
+ecrire("Réouverture : les données persistent")
+// ---------------------------------------------------------------------------
+variable b2 = BaseDonnees.ouvrir(FICHIER)
+egal_ent(b2.compter("clients"), 4)
+b2.fermer()
+supprimer_fichier(FICHIER)
+
+// ---------------------------------------------------------------------------
+ecrire("")
+ecrire(f"{total} tests, {echecs} échec(s)")
+si (echecs > 0):
+    quitter(1)
+fin
