@@ -2739,6 +2739,10 @@ mod tests_json {
             "/../../exemples/paquets/maths-plus/paquet.json"
         ))
         .expect("le manifeste d'exemple doit exister");
+        // Le fichier peut être extrait en CRLF (Windows, `core.autocrlf`) : le
+        // format du JSON ne dépend pas du système de fichiers, on compare donc
+        // la sortie **normalisée en LF** — c'est ce que le moteur écrit.
+        let brut = brut.replace("\r\n", "\n");
         let valeur = analyser(&brut).expect("manifeste valide");
         assert_eq!(ecrire_json(&valeur), brut, "le manifeste doit aller-retourner tel quel");
     }
@@ -3074,8 +3078,29 @@ mod tests_zip {
                     assert!(temporaire.join("LICENSE").is_file(), "{nom}");
                 }
                 (Err(erreur), Some(attendu)) => {
-                    let message = erreur.message.replace(&temporaire_texte, "<TMP>");
-                    assert_eq!(message, *attendu, "{nom}")
+                    // Windows écrit `C:\tmp\…` (et le message de `io::Error`
+                    // suit la plateforme) : on neutralise le préfixe du dossier
+                    // temporaire avant de comparer.
+                    let normalise = |texte: &str| {
+                        texte
+                            .replace(&temporaire_texte, "<TMP>")
+                            .replace(&temporaire_texte.replace('/', "\\"), "<TMP>")
+                    };
+                    let obtenu = normalise(&erreur.message);
+                    let voulu = normalise(attendu);
+                    // Le texte d'une erreur système est celui de la plateforme
+                    // (`[Errno 2] No such file…` sous Unix, autre message sous
+                    // Windows) : on compare alors le préfixe stable, qui porte
+                    // le chemin et l'intention.
+                    if voulu.contains("[Errno 2]") {
+                        let prefixe = voulu.split(" : [Errno 2]").next().unwrap_or(&voulu);
+                        assert!(
+                            obtenu.starts_with(prefixe),
+                            "{nom} : « {obtenu} » doit commencer par « {prefixe} »"
+                        );
+                    } else {
+                        assert_eq!(obtenu, voulu, "{nom} (chemin : {temporaire_texte})");
+                    }
                 }
                 (resultat, attendu) => panic!("{nom} : attendu {attendu:?}, obtenu {resultat:?}"),
             }
