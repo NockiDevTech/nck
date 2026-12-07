@@ -35,8 +35,19 @@ jobs:
         run: cargo test --manifest-path moteur/Cargo.toml
       - name: Construire l'exécutable
         run: python installateur/construire.py
+      # `bash -e` (défaut GitHub) tue l'étape au premier échec : la sortie de
+      # `verifier_autonome.py` n'apparaîtrait alors que dans des journaux
+      # inaccessibles. On la republie en annotations, en une ligne par message.
       - name: Vérifier l'exécutable et les paquets hors du dépôt
-        run: python installateur/verifier_autonome.py dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}
+        shell: bash
+        run: |
+          set +e
+          python installateur/verifier_autonome.py "dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}" > valide.txt 2>&1
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            grep -v '^$' valide.txt | tail -10 | sed 's/^/::error::/'
+          fi
+          exit "$code"
       - name: Installateur Windows (Inno Setup)
         if: runner.os == 'Windows'
         shell: pwsh

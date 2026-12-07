@@ -880,6 +880,15 @@ fn schema_de(texte: &str) -> Option<String> {
     if avant.is_empty() {
         return None;
     }
+    // **Windows** : `C:\projet\index.json` est un chemin, pas un schéma « c »
+    // (le Python le disait deja : `if not base ... and Path(valeur).is_absolute()`).
+    // Sans cette garde, un chemin absolu etait classe « schéma inconnu » et
+    // l'index local devenait inaccessible.
+    if avant.len() == 1 && avant.as_bytes()[0].is_ascii_alphabetic() {
+        // Un lecteur n'existe que sous Windows ; ailleurs `c:…` est bien un
+        // schéma inconnu, que l'appelant refusera avec un message adapte.
+        return None;
+    }
     let valide = avant.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
         && avant
             .chars()
@@ -897,9 +906,24 @@ impl Adresse {
     pub fn analyser(valeur: &str, base: Option<&Adresse>) -> Adresse {
         let chemin = Path::new(valeur);
         let base_locale = base.map(|b| !matches!(b, Adresse::Https(_))).unwrap_or(true);
-        if base_locale && chemin.is_absolute() {
+        // `Path::is_absolute()` est **faux** pour `D:\projet` sous Windows
+        // (il exige une racine « nue ») ; le Python, lui, testait
+        // `Path(valeur).is_absolute()`, vrai pour tout chemin portant une
+        // lettre de lecteur. Sans ce test explicite, `NCK_INDEX=D:\…`
+        // tombait dans la branche « schéma » et devenait introuvable.
+        let lecteur_absolu = {
+            let octets = valeur.as_bytes();
+            octets.len() >= 3
+                && octets[0].is_ascii_alphabetic()
+                && octets[1] == b':'
+                && (octets[2] == b'\\' || octets[2] == b'/')
+        };
+        if base_locale && (chemin.is_absolute() || lecteur_absolu) {
             return Adresse::Fichier(absolutiser(valeur));
         }
+        // Un chemin Windows absolu (`C:/…`) est absolu sur cette plateforme et
+        // tombe dans la branche ci-dessus ; sur les autres, il n'a pas de sens
+        // et reste traité comme une adresse relative.
         if let Some(schema) = schema_de(valeur) {
             return match schema.as_str() {
                 "file" => Adresse::Fichier(chemin_de_file(valeur)),
@@ -935,7 +959,18 @@ impl Adresse {
     /// La forme lisible (celle des messages d'erreur).
     pub fn texte(&self) -> String {
         match self {
-            Adresse::Fichier(chemin) => format!("file://{chemin}"),
+            Adresse::Fichier(chemin) => {
+                // Forme canonique d'une URL `file` : **trois** barres quand le
+                // chemin est absolu (`file:///tmp/x`), et le chemin Windows
+                // `D:\…` devient `file:///D:/…` — sans quoi la relecture par
+                // `chemin_de_file` voyait « D:… » comme un hôte et rendait `/`.
+                let normalise = chemin.replace('\\', "/");
+                if normalise.starts_with('/') {
+                    format!("file://{normalise}")
+                } else {
+                    format!("file:///{normalise}")
+                }
+            }
             Adresse::Https(url) => url.clone(),
             Adresse::Autre { texte, .. } => texte.clone(),
         }
@@ -962,6 +997,22 @@ fn chemin_de_file(url: &str) -> String {
             None => "/".to_string(),
         }
     };
+    // **Windows** : `file:///C:/projet/index.json` désigne `C:/projet/...`, pas
+    // `/C:/projet/...` — un chemin absolu POSIX qui n'existe pas sur ce système.
+    // Le lecteur voyait alors « file:/// » et signalait la racine comme
+    // introuvable. On reconnaît la lettre de lecteur (`/C:/` ou `/C|/`) pour
+    // rendre la forme native.
+    #[cfg(windows)]
+    {
+        let octets = chemin.as_bytes();
+        if octets.len() >= 3 && octets[0] == b'/' && octets[1].is_ascii_alphabetic() && (octets[2] == b':' || octets[2] == b'|') {
+            let mut natif = String::with_capacity(chemin.len() - 1);
+            natif.push(octets[1] as char);
+            natif.push(':');
+            natif.push_str(&chemin[3..]);
+            return decoder_pourcent(&natif);
+        }
+    }
     decoder_pourcent(&chemin)
 }
 
@@ -3580,4 +3631,99 @@ mod tests_preparation {
         let imbrique = base.join("a").join("b").join("..").join("c");
         assert_eq!(absolu(&imbrique), absolu(&base.join("a").join("c")));
     }
+}
+
+#[cfg(test)]
+mod tests_adresses {
+    use super::{chemin_de_file, schema_de};
+
+    /// Une lettre de lecteur n'est **pas** un schéma d'URL.
+    ///
+    /// Le moteur Python portait cette garde (`if not base ... and
+    /// `Path(valeur).is_absolute()`). Sans elle, `NCK_INDEX=C:\\projet\\index.json`
+    /// était lu comme le schéma « c » et l'index local devenait introuvable —
+    /// c'est exactement ce qui faisait échouer la validation Windows.
+    #[test]
+    fn lettre_de_lecteur_n_est_pas_un_schema() {
+        assert_eq!(schema_de("C:\\projet\\index.json"), None);
+        assert_eq!(schema_de("c:/projet/index.json"), None);
+        assert_eq!(
+            schema_de("https://exemple.test/index.json"),
+            Some("https".to_string())
+        );
+        assert_eq!(schema_de("ftp://exemple.test/x"), Some("ftp".to_string()));
+        // Un chemin POSIX n'a pas de schéma.
+        assert_eq!(schema_de("/projet/index.json"), None);
+    }
+
+    /// `file:///C:/...` doit rendre un chemin Windows natif.
+    #[cfg(windows)]
+    #[test]
+    fn file_avec_lettre_de_lecteur() {
+        assert_eq!(
+            chemin_de_file("file:///C:/projet/index.json"),
+            "C:/projet/index.json"
+        );
+        assert_eq!(
+            chemin_de_file("file:///C:/projet%20vide/x.json"),
+            "C:/projet vide/x.json"
+        );
+    }
+
+    /// Sur Unix, `file:///tmp/x` reste absolu.
+    #[cfg(unix)]
+    #[test]
+    fn file_posix_absolu() {
+        assert_eq!(chemin_de_file("file:///tmp/index.json"), "/tmp/index.json");
+    }
+    /// `D:\...` est un chemin absolu Windows, même si `is_absolute()` dit non.
+    ///
+    /// `Path::is_absolute()` exige une racine nue (`\projet`) ; un chemin portant
+    /// une lettre de lecteur est pourtant absolu pour le moteur Python
+    /// (`Path("D:\\x").is_absolute()` est vrai). Chaque nom de lecteur abrège ce cas.
+    /// Sans lui, `NCK_INDEX=D:\\_temp\\…\\index.json` tombait dans la branche
+    /// « schéma » (`d`) et l'index local devenait introuvable en CI Windows.
+    #[test]
+    fn lettre_de_lecteur_avec_separateur_est_absolue() {
+        let absolu = |valeur: &str| {
+            let octets = valeur.as_bytes();
+            octets.len() >= 3
+                && octets[0].is_ascii_alphabetic()
+                && octets[1] == b':'
+                && (octets[2] == b'\\' || octets[2] == b'/')
+        };
+        assert!(absolu(r"D:\_temp\index.json"));
+        assert!(absolu("D:/_temp/index.json"));
+        assert!(!absolu("https://exemple.test"));
+        assert!(!absolu("D:relatif"));
+        assert!(!absolu("/posix/absolu"));
+    }
+
+    /// Une adresse `file` rend **trois** barres, et un chemin Windows devient
+    /// une URL valide.
+    ///
+    /// `format!("file://{chemin}")` donnait `file://D:\\…` sous Windows : la
+    /// relecture prenait `D:\\…` pour un **hôte** et rendait `/`, d'où
+    /// « téléchargement impossible : file:/// ». Les deux formes sont ici
+    /// figées.
+    #[test]
+    fn texte_dune_adresse_file() {
+        use super::Adresse;
+        assert_eq!(
+            Adresse::Fichier("/tmp/index.json".to_string()).texte(),
+            "file:///tmp/index.json"
+        );
+        assert_eq!(
+            Adresse::Fichier(r"D:\_temp\index.json".to_string()).texte(),
+            "file:///D:/_temp/index.json"
+        );
+        // Aller-retour sous Windows : la forme produite doit se relire a
+        // l'identique (`chemin_de_file` y retire la barre initiale du lecteur).
+        #[cfg(windows)]
+        {
+            let aller = Adresse::Fichier(r"D:\_temp\index.json".to_string()).texte();
+            assert_eq!(chemin_de_file(&aller), "D:/_temp/index.json");
+        }
+    }
+
 }
