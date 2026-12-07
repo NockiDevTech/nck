@@ -47,8 +47,24 @@ fn normaliser(texte: &str) -> String {
 
 /// Joue un cas dans le binaire `nck` : `(stdout, stderr, code)`.
 fn jouer(cas: &Cas, dossier: &std::path::Path) -> (String, String, i64) {
-    // Diagnostic : le dossier de travail réel, présent dans le message d'échec.
-    eprintln!("cas {} : cwd = {}", cas.nom, dossier.display());
+    // Diagnostic : le dossier de travail réel et l'existence des fichiers
+    // cités, présents dans le message d'échec.
+    let cible = cas.argv.first().map(|a| dossier.join(a)).unwrap_or_default();
+    eprintln!(
+        "cas {} : cwd = {} | {} existe = {:?} | contenu = {:?}",
+        cas.nom,
+        dossier.display(),
+        cible.display(),
+        cible.exists(),
+        std::fs::read_dir(dossier.join("exemples")).map(|d| {
+            let mut noms: Vec<String> = d
+                .filter_map(Result::ok)
+                .map(|e| e.file_name().to_string_lossy().to_string())
+                .collect();
+            noms.sort();
+            noms
+        })
+    );
     let mut processus = Command::new(env!("CARGO_BIN_EXE_nck"));
     processus
         .args(cas.argv)
