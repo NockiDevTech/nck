@@ -2,8 +2,9 @@
 
     python installateur/verifier_autonome.py dist/nck/nck
 
-Le Python de construction prépare les fixtures ; toutes les commandes NCK passent
-ensuite par l'exécutable fourni, sans PYTHONPATH/PYTHONHOME ni Python dans le PATH.
+Les fixtures elles-mêmes sont préparées par l'exécutable fourni (`nck
+paquet-preparer`) : le test exige donc que la distribution suffise à fabriquer et
+installer une bibliothèque, sans PYTHONPATH/PYTHONHOME ni Python dans le PATH.
 """
 
 from __future__ import annotations
@@ -17,15 +18,25 @@ import subprocess
 import sys
 import tempfile
 
-RACINE = Path(__file__).resolve().parents[1]
-if str(RACINE) not in sys.path:
-    sys.path.insert(0, str(RACINE))
-
-from outils.preparer_paquet import preparer
-
-
 class ErreurValidation(Exception):
     pass
+
+
+def preparer(commande: list[str], env: dict, dossier: Path, sortie: Path) -> tuple[Path, Path]:
+    """Prépare une bibliothèque avec l'exécutable testé, pas avec le dépôt.
+
+    C'est lui qui écrira les archives que `nck installer` devra ensuite
+    accepter : si `paquet-preparer` manquait ou divergeait, le test échouerait
+    ici plutôt que de masquer le défaut avec du code Python.
+    """
+    resultat = subprocess.run([*commande, 'paquet-preparer', str(dossier), '--sortie', str(sortie)],
+                              env=env, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    if resultat.returncode != 0:
+        raise ErreurValidation(f"paquet-preparer a échoué (code {resultat.returncode})\n"
+                               f"{resultat.stdout}{resultat.stderr}")
+    manifeste = json.loads((dossier / 'paquet.json').read_text(encoding='utf-8'))
+    nom = f"{manifeste['nom']}-{manifeste['version']}.zip"
+    return sortie / nom, sortie / 'index.json'
 
 
 def verifier(commande: list[str], distribution: Path, autonome: bool = True) -> None:
@@ -43,7 +54,7 @@ def verifier(commande: list[str], distribution: Path, autonome: bool = True) -> 
     with tempfile.TemporaryDirectory(prefix='nck-validation-') as temp:
         racine = Path(temp)
         registre = racine / 'registre local é'
-        archive, index = preparer(exemple, registre)
+        archive, index = preparer(commande, env, exemple, registre)
         projet = racine / 'projet avec espaces é'
         projet.mkdir()
         env['NCK_INDEX'] = str(index)
@@ -72,7 +83,7 @@ def verifier(commande: list[str], distribution: Path, autonome: bool = True) -> 
         (lib / 'module.nck').write_text(
             'depuis "maths-plus" importer carre, cube\n'
             'fonction resultat() -> entier: retourner carre(5) + cube(3)\n', encoding='utf-8')
-        preparer(lib, registre)
+        preparer(commande, env, lib, registre)
         lancer('installer', 'calculs')
         lancer('paquets', sortie='maths-plus@1.0.0 (transitive)')
         programme = projet / 'module.nck'
