@@ -906,7 +906,19 @@ impl Adresse {
     pub fn analyser(valeur: &str, base: Option<&Adresse>) -> Adresse {
         let chemin = Path::new(valeur);
         let base_locale = base.map(|b| !matches!(b, Adresse::Https(_))).unwrap_or(true);
-        if base_locale && chemin.is_absolute() {
+        // `Path::is_absolute()` est **faux** pour `D:\projet` sous Windows
+        // (il exige une racine « nue ») ; le Python, lui, testait
+        // `Path(valeur).is_absolute()`, vrai pour tout chemin portant une
+        // lettre de lecteur. Sans ce test explicite, `NCK_INDEX=D:\…`
+        // tombait dans la branche « schéma » et devenait introuvable.
+        let lecteur_absolu = {
+            let octets = valeur.as_bytes();
+            octets.len() >= 3
+                && octets[0].is_ascii_alphabetic()
+                && octets[1] == b':'
+                && (octets[2] == b'\\' || octets[2] == b'/')
+        };
+        if base_locale && (chemin.is_absolute() || lecteur_absolu) {
             return Adresse::Fichier(absolutiser(valeur));
         }
         // Un chemin Windows absolu (`C:/…`) est absolu sur cette plateforme et
@@ -3653,4 +3665,27 @@ mod tests_adresses {
     fn file_posix_absolu() {
         assert_eq!(chemin_de_file("file:///tmp/index.json"), "/tmp/index.json");
     }
+    /// `D:\...` est un chemin absolu Windows, même si `is_absolute()` dit non.
+    ///
+    /// `Path::is_absolute()` exige une racine nue (`\projet`) ; un chemin portant
+    /// une lettre de lecteur est pourtant absolu pour le moteur Python
+    /// (`Path("D:\\x").is_absolute()` est vrai). Chaque nom de lecteur abrège ce cas.
+    /// Sans lui, `NCK_INDEX=D:\\_temp\\…\\index.json` tombait dans la branche
+    /// « schéma » (`d`) et l'index local devenait introuvable en CI Windows.
+    #[test]
+    fn lettre_de_lecteur_avec_separateur_est_absolue() {
+        let absolu = |valeur: &str| {
+            let octets = valeur.as_bytes();
+            octets.len() >= 3
+                && octets[0].is_ascii_alphabetic()
+                && octets[1] == b':'
+                && (octets[2] == b'\\' || octets[2] == b'/')
+        };
+        assert!(absolu(r"D:\_temp\index.json"));
+        assert!(absolu("D:/_temp/index.json"));
+        assert!(!absolu("https://exemple.test"));
+        assert!(!absolu("D:relatif"));
+        assert!(!absolu("/posix/absolu"));
+    }
+
 }

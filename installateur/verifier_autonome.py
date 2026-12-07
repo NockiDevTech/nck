@@ -97,9 +97,6 @@ def verifier(commande: list[str], distribution: Path, autonome: bool = True) -> 
             'depuis "maths-plus" importer carre, cube\n'
             'fonction resultat() -> entier: retourner carre(5) + cube(3)\n', encoding='utf-8')
         preparer(commande, env, lib, registre)
-        print('DEBUG index=', index, flush=True)
-        print('DEBUG existe=', index.is_file(), flush=True)
-        print('DEBUG NCK_INDEX=', env.get('NCK_INDEX'), flush=True)
         lancer('installer', 'calculs')
         lancer('paquets', sortie='maths-plus@1.0.0 (transitive)')
         programme = projet / 'module.nck'
