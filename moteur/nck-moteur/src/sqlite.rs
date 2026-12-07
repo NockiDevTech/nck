@@ -196,7 +196,7 @@ impl Bibliotheque {
                 Fn_last_insert_rowid
             ),
             // Optionnel : absence tolérée (voir le commentaire du champ).
-            free: symbole_optionnel(handle, "sqlite3_free", Fn_free),
+            free: symbole_optionnel!(handle, "sqlite3_free", Fn_free),
         };
         Ok(bibliotheque)
     }
