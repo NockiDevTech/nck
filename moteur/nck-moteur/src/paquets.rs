@@ -919,11 +919,7 @@ impl Adresse {
                 && (octets[2] == b'\\' || octets[2] == b'/')
         };
         if base_locale && (chemin.is_absolute() || lecteur_absolu) {
-            let r = absolutiser(valeur);
-            if std::env::var("NCK_DEBUG").is_ok() {
-                eprintln!("DEBUG analyser: valeur={valeur:?} absolu={r:?} lecteur={lecteur_absolu} is_abs={}", chemin.is_absolute());
-            }
-            return Adresse::Fichier(r);
+            return Adresse::Fichier(absolutiser(valeur));
         }
         // Un chemin Windows absolu (`C:/…`) est absolu sur cette plateforme et
         // tombe dans la branche ci-dessus ; sur les autres, il n'a pas de sens
@@ -963,7 +959,18 @@ impl Adresse {
     /// La forme lisible (celle des messages d'erreur).
     pub fn texte(&self) -> String {
         match self {
-            Adresse::Fichier(chemin) => format!("file://{chemin}"),
+            Adresse::Fichier(chemin) => {
+                // Forme canonique d'une URL `file` : **trois** barres quand le
+                // chemin est absolu (`file:///tmp/x`), et le chemin Windows
+                // `D:\…` devient `file:///D:/…` — sans quoi la relecture par
+                // `chemin_de_file` voyait « D:… » comme un hôte et rendait `/`.
+                let normalise = chemin.replace('\\', "/");
+                if normalise.starts_with('/') {
+                    format!("file://{normalise}")
+                } else {
+                    format!("file:///{normalise}")
+                }
+            }
             Adresse::Https(url) => url.clone(),
             Adresse::Autre { texte, .. } => texte.clone(),
         }
@@ -1088,11 +1095,9 @@ pub fn telecharger(adresse: &Adresse, limite: usize) -> Result<Vec<u8>, ErreurPa
             // Python enveloppe l'`OSError` d'`urlopen` : `<urlopen error …>`.
             let contenu = std::fs::read(chemin).map_err(|erreur| {
                 ErreurPaquet::nouveau(format!(
-                    "téléchargement impossible : {} : <urlopen error {}> [chemin={:?} brut={:?}]",
+                    "téléchargement impossible : {} : <urlopen error {}>",
                     adresse.texte(),
-                    message_os(&erreur, Path::new(chemin)),
-                    chemin,
-                    std::env::var("NCK_INDEX").unwrap_or_default()
+                    message_os(&erreur, Path::new(chemin))
                 ))
             })?;
             if contenu.len() > limite {
@@ -1172,9 +1177,6 @@ impl Registre {
                 return Err(ErreurPaquet::nouveau(format!("source invalide : {nom}@{version}")));
             };
             let adresse = Adresse::analyser(url, Some(&self.adresse));
-            if std::env::var("NCK_DEBUG").is_ok() {
-                eprintln!("DEBUG versions: url={url:?} base={:?} -> {:?}", self.adresse.texte(), adresse.texte());
-            }
             if !adresse.est_locale() {
                 return Err(ErreurPaquet::nouveau(
                     "l'index distant doit référencer des archives HTTPS",
@@ -3695,6 +3697,33 @@ mod tests_adresses {
         assert!(!absolu("https://exemple.test"));
         assert!(!absolu("D:relatif"));
         assert!(!absolu("/posix/absolu"));
+    }
+
+    /// Une adresse `file` rend **trois** barres, et un chemin Windows devient
+    /// une URL valide.
+    ///
+    /// `format!("file://{chemin}")` donnait `file://D:\\…` sous Windows : la
+    /// relecture prenait `D:\\…` pour un **hôte** et rendait `/`, d'où
+    /// « téléchargement impossible : file:/// ». Les deux formes sont ici
+    /// figées.
+    #[test]
+    fn texte_dune_adresse_file() {
+        use super::Adresse;
+        assert_eq!(
+            Adresse::Fichier("/tmp/index.json".to_string()).texte(),
+            "file:///tmp/index.json"
+        );
+        assert_eq!(
+            Adresse::Fichier(r"D:\_temp\index.json".to_string()).texte(),
+            "file:///D:/_temp/index.json"
+        );
+        // Aller-retour sous Windows : la forme produite doit se relire a
+        // l'identique (`chemin_de_file` y retire la barre initiale du lecteur).
+        #[cfg(windows)]
+        {
+            let aller = Adresse::Fichier(r"D:\_temp\index.json".to_string()).texte();
+            assert_eq!(chemin_de_file(&aller), "D:/_temp/index.json");
+        }
     }
 
 }
