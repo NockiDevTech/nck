@@ -37,6 +37,10 @@ jobs:
         run: |
           noms=$(grep -E "^test .* \.\.\. FAILED" sortie-tests.txt | sed 's/ \.\.\. FAILED//' | tr '\n' ' ')
           echo "::error::tests en échec : ${noms:-voir la sortie ci-dessous}"
+          # Détail : le bloc « ---- <test> stdout ---- » du test en échec, qui
+          # porte les écarts comparés (souvent le seul moyen de voir la sortie).
+          detail=$(sed -n '/---- .* stdout ----/,/^$/p' sortie-tests.txt | head -80 | tr '\n' ' ' | cut -c1-3000)
+          echo "::error::détail : ${detail:-pas de bloc de détail}"
           tail -60 sortie-tests.txt
       - name: Avertissements interdits
         run: cargo build --manifest-path moteur/Cargo.toml --release

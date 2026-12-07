@@ -110,6 +110,8 @@ fn parite_cli() {
         "{} écart(s) sur {} cas :\n{}",
         ecarte.len(),
         CAS.len(),
+        // Les écarts sont **tous** listés (et non le premier) : en CI, un seul
+        // run montre tout ce que la plateforme change.
         ecarte.join("\n")
     );
     eprintln!("PARITÉ CLI OK {}/{}", CAS.len(), CAS.len());
