@@ -33,6 +33,17 @@ jobs:
           filter: ""
           clean: true
       - uses: dtolnay/rust-toolchain@stable
+      - name: Diagnostic SQLite (temporaire)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          echo "=== bibliotheques presentes ==="
+          ls -l /usr/lib/x86_64-linux-gnu/libsqlite3* 2>&1 | head -5
+          ldconfig -p 2>/dev/null | grep -i sqlite | head -5
+          echo "=== sonde via le binaire ==="
+          cargo build --manifest-path moteur/Cargo.toml --bin nck 2>&1 | tail -2
+          echo 'ecrire(base_version())' > /tmp/sonde.nck
+          ./moteur/target/debug/nck /tmp/sonde.nck; echo "code=$?"
       - name: Tests du moteur
         shell: bash
         run: cargo test --manifest-path moteur/Cargo.toml 2>&1 | tee sortie-tests.txt; exit ${PIPESTATUS[0]}
