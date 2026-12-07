@@ -47,11 +47,24 @@ def verifier(commande: list[str], distribution: Path, autonome: bool = True) -> 
     env.pop('PYTHONPATH', None)
     env.pop('PYTHONHOME', None)
     if autonome:
-        env['PATH'] = str(Path(commande[0]).parent)
+        # Le **PATH** est réduit au dossier de l'exécutable pour prouver qu'aucun
+        # Python n'est utilisé. Sous Windows, cela se paie : `%SystemRoot%\system32`
+        # disparaît aussi, or PowerShell, `cmd` et les DLL système y vivent. Le
+        # processus enfant n'en a pas besoin (chemin absolu + DLL voisines),
+        # mais on garde le dossier système pour que la machine reste saine.
+        if os.name == 'nt':
+            systeme = os.environ.get('SystemRoot', r'C:\Windows')
+            env['PATH'] = os.pathsep.join([str(Path(commande[0]).parent),
+                                           os.path.join(systeme, 'system32')])
+        else:
+            env['PATH'] = str(Path(commande[0]).parent)
     env['PYTHONUTF8'] = '1'
     env['PYTHONIOENCODING'] = 'utf-8'
 
-    with tempfile.TemporaryDirectory(prefix='nck-validation-') as temp:
+    # `TemporaryDirectory` lit `TMPDIR`/`TEMP`/`TMP` : sous Windows, un `TEMP`
+    # absent fait echouer la creation. On fixe donc la racine explicitement.
+    with tempfile.TemporaryDirectory(prefix='nck-validation-',
+                                      dir=os.environ.get('RUNNER_TEMP') or None) as temp:
         racine = Path(temp)
         registre = racine / 'registre local espaces'
         archive, index = preparer(commande, env, exemple, registre)

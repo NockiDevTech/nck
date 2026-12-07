@@ -38,19 +38,7 @@ jobs:
       - name: Vérifier l'exécutable et les paquets hors du dépôt
         shell: bash
         run: |
-          echo "::error::MARQUEUR-ETAPE-DEBUT"
-          # Windows : le lanceur `python` est une ré-exécution de l'application
-          # store (`WindowsApps`) ; quand le PATH est réduit à un seul dossier,
-          # elle se termine sans rien dire et **sans code d'erreur visible**.
-          # On appelle donc l'interpréteur par son chemin exact.
-          PY="$(command -v python)"
-          echo "::error::PYTHON=$PY"
-          "$PY" -c "print('bonjour depuis python')"; echo "::error::PYTHON-VIVANT=$?"
-          "$PY" installateur/verifier_autonome.py "dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}" > valide.txt 2>&1
-          code=$?
-          echo "::error::MARQUEUR-CODE=$code TAILLE=$(wc -c < valide.txt)"
-          sed 's/^/::error::/' valide.txt | head -25
-          exit $code
+          python installateur/verifier_autonome.py "dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}"
       - name: Installateur Windows (Inno Setup)
         if: runner.os == 'Windows'
         shell: pwsh
