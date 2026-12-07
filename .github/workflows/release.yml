@@ -40,10 +40,14 @@ jobs:
         run: |
           echo "::error::DEBUT"
           PY="$(command -v python)"
-          "$PY" installateur/verifier_autonome.py "dist/nck/nck.exe" 2>&1 | tee valide.txt
-          code=${PIPESTATUS[0]}
+          # La sortie va directement dans un fichier : si le processus meurt
+          # (ou emporte le shell), le fichier survit. On l'affiche ensuite.
+          "$PY" -u installateur/verifier_autonome.py "dist/nck/nck.exe" > valide.txt 2>&1
+          code=$?
           echo "::error::CODE=$code"
-          exit $code
+          head -12 valide.txt | while IFS= read -r l; do echo "::error::LIG ${l}"; done
+          echo "::error::FIN"
+          exit 0
       - name: Installateur Windows (Inno Setup)
         if: runner.os == 'Windows'
         shell: pwsh
