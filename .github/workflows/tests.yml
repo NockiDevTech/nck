@@ -47,8 +47,13 @@ jobs:
             ldconfig -p 2>/dev/null | grep -i sqlite | head -5
             echo "=== sonde ==="
             echo 'ecrire(base_version())' > "$RUNNER_TEMP/sonde.nck"
-            ./moteur/target/debug/nck "$RUNNER_TEMP/sonde.nck" 2>&1 | head -5
-            echo "code=$?"
+            BIN=$(find moteur/target/debug -maxdepth 1 -name nck -type f | head -1)
+            echo "binaire=$BIN"
+            "$BIN" "$RUNNER_TEMP/sonde.nck" 2>&1 | head -5
+            echo "code=${PIPESTATUS[0]}"
+            # bibliotheques vues par dlopen dans ce contexte
+            echo "=== ldd ==="
+            ldd "$BIN" 2>&1 | head -10
           } > "$RUNNER_TEMP/diag.txt" 2>&1 || true
           gh pr comment "$PR" --body-file "$RUNNER_TEMP/diag.txt" || true
       - name: Tests du moteur
