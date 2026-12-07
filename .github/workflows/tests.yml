@@ -33,6 +33,10 @@ jobs:
           git status --short | head -20
           git ls-files exemples/ | wc -l
           git log --oneline -1
+          # Remonté comme erreur : les logs bruts sont inaccessibles depuis le
+          # poste de développement, les annotations ne le sont pas.
+          echo "::error::exemples = [$(ls exemples/ | tr '\n' ' ')] fichiers_git = $(git ls-files exemples/ | wc -l)"
+          exit 1
       - name: Tests du moteur
         shell: bash
         run: cargo test --manifest-path moteur/Cargo.toml 2>&1 | tee sortie-tests.txt; exit ${PIPESTATUS[0]}
