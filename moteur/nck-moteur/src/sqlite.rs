@@ -311,17 +311,20 @@ fn ouvrir_bibliotheque() -> Result<*mut c_void, String> {
     Err("SQLite n'est pas pris en charge sur cette plateforme".to_string())
 }
 
+// `unsafe` sur **toutes** les plateformes : les `extern` Unix le sont d'office,
+// et la version Windows appelle un `extern "system"`. Une signature homogène
+// évite un `unsafe` superflu d'un côté et manquant de l'autre.
 #[cfg(windows)]
-fn dlsym(handle: *mut c_void, nom: *const c_char) -> *mut c_void {
+unsafe fn dlsym(handle: *mut c_void, nom: *const c_char) -> *mut c_void {
     #[link(name = "kernel32")]
     extern "system" {
         fn GetProcAddress(module: *mut c_void, nom: *const c_char) -> *mut c_void;
     }
-    unsafe { GetProcAddress(handle, nom) }
+    GetProcAddress(handle, nom)
 }
 
 #[cfg(not(any(unix, windows)))]
-fn dlsym(_handle: *mut c_void, _nom: *const c_char) -> *mut c_void {
+unsafe fn dlsym(_handle: *mut c_void, _nom: *const c_char) -> *mut c_void {
     std::ptr::null_mut()
 }
 

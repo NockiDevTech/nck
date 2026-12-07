@@ -560,7 +560,10 @@ fn methodes_par_type_parity() {
 #[test]
 fn nombre_de_natifs() {
     let ajouts = nck_moteur::natifs_sqlite::NOMS_NATIFS_SQLITE;
-    let heritage = natifs().keys().filter(|nom| !ajouts.contains(&nom.as_str())).count();
+    let heritage = natifs()
+        .keys()
+        .filter(|nom| !ajouts.contains(*nom))
+        .count();
     assert_eq!(
         heritage, 80,
         "NATIFS du portage Python a changé — mettre à jour ce test"
