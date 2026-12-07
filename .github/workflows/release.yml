@@ -38,11 +38,11 @@ jobs:
       - name: Vérifier l'exécutable et les paquets hors du dépôt
         shell: bash
         run: |
+          echo "::error::DEBUT"
           PY="$(command -v python)"
-          "$PY" -X utf8 installateur/verifier_autonome.py "dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}" > valide.txt 2>&1
-          code=$?
-          echo "::error::CODE=$code TAILLE=$(wc -c < valide.txt)"
-          grep -v "^$" valide.txt | tail -6 | sed 's/^/::error::V /'
+          "$PY" installateur/verifier_autonome.py "dist/nck/nck.exe" 2>&1 | tee valide.txt
+          code=${PIPESTATUS[0]}
+          echo "::error::CODE=$code"
           exit $code
       - name: Installateur Windows (Inno Setup)
         if: runner.os == 'Windows'
