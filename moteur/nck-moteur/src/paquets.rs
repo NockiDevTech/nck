@@ -919,7 +919,11 @@ impl Adresse {
                 && (octets[2] == b'\\' || octets[2] == b'/')
         };
         if base_locale && (chemin.is_absolute() || lecteur_absolu) {
-            return Adresse::Fichier(absolutiser(valeur));
+            let r = absolutiser(valeur);
+            if std::env::var("NCK_DEBUG").is_ok() {
+                eprintln!("DEBUG analyser: valeur={valeur:?} absolu={r:?} lecteur={lecteur_absolu} is_abs={}", chemin.is_absolute());
+            }
+            return Adresse::Fichier(r);
         }
         // Un chemin Windows absolu (`C:/…`) est absolu sur cette plateforme et
         // tombe dans la branche ci-dessus ; sur les autres, il n'a pas de sens

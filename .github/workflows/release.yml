@@ -42,6 +42,7 @@ jobs:
         shell: bash
         run: |
           set +e
+          export NCK_DEBUG=1
           python installateur/verifier_autonome.py "dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}" > valide.txt 2>&1
           code=$?
           if [ "$code" -ne 0 ]; then
