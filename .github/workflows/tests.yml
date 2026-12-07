@@ -28,14 +28,16 @@ jobs:
         with:
           name: sortie-tests-${{ matrix.os }}
           path: sortie-tests.txt
-      - name: Échecs dans le résumé
+      # Les journaux d'Actions ne sont pas toujours accessibles : les noms des
+      # tests en échec sont donc remontés comme **message d'erreur du step**,
+      # qui apparaît dans les annotations du run.
+      - name: Échecs dans les annotations
         if: failure()
         shell: bash
         run: |
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          grep -E "^(test .* FAILED|failures:|---- |thread)" -A 6 sortie-tests.txt | head -200 >> "$GITHUB_STEP_SUMMARY" || true
-          tail -40 sortie-tests.txt >> "$GITHUB_STEP_SUMMARY" || true
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          noms=$(grep -E "^test .* \.\.\. FAILED" sortie-tests.txt | sed 's/ \.\.\. FAILED//' | tr '\n' ' ')
+          echo "::error::tests en échec : ${noms:-voir la sortie ci-dessous}"
+          tail -60 sortie-tests.txt
       - name: Avertissements interdits
         run: cargo build --manifest-path moteur/Cargo.toml --release
       - uses: actions/setup-python@v5
