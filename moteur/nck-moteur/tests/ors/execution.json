@@ -1,0 +1,92 @@
+[
+ {
+  "fichier": "exemples/benchmark.nck",
+  "code": 0,
+  "sortie": "fib(25) = 75025\nsomme = 499999500000\ndurée : 1.081 s\n",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/bonjour.nck",
+  "code": 0,
+  "sortie": "ton nombre est petit ou égal à 20\nBonjour Ouaga !\n",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/boucles.nck",
+  "code": 0,
+  "sortie": "somme des impairs de 1 à 10 : 25\n- MANGUE\n- BANANE\n- PAPAYE\n- ANANAS\ncompteur = 3 | longueur = 4\nn\nc\nk\n",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/classes.nck",
+  "code": 0,
+  "sortie": "Personne(nom=\"Awa\", age=21)\nBonjour, je suis Ali\nBonjour, je suis Issa, étudiant à ISGE\n- Awa a 21 ans\n- Ali a 0 ans\n- Issa a 22 ans\n",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/confort.nck",
+  "code": 0,
+  "sortie": "Bonjour Awa, tu auras 21 ans l'année prochaine.\nAwa en majuscules : AWA ; accolades littérales : {ok}\nBonjour Ali!\nSalut Ali!\nBonsoir Ali...\n1 -> lundi\n2 -> mardi\n3 -> mercredi\n4 -> jeudi\n5 -> vendredi\n6 -> week-end\n7 -> week-end\nCommandes : aide, quitter\n1. mangue\n2. banane\n3. papaye\nmangue : 12 en stock\nbanane : rupture de stock\n",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/confort2.nck",
+  "code": 0,
+  "sortie": "Couleur.VERT VERT 1 froid [Couleur.ROUGE, Couleur.VERT, Couleur.BLEU] vrai vrai\n10\n4 [1, 2, 3, 5] [30, 20, 50]\nBONJOUR [\"a\", \"b\"] 1, 2\n[\"a\"] 0 4 4\n2 trois\n2 1\n11\nmajeur 0\nBonjour,\n  le monde !\nFin.\n",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/devine.nck",
+  "code": 0,
+  "sortie": "Je pense à un nombre entre 1 et 100.\nTa proposition ? ",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/dictionnaires.nck",
+  "code": 0,
+  "sortie": "{\"Awa\": 21, \"Ali\": 25, \"Issa\": 22}\nAli a 25 ans\ntaille : 3 | contient Awa ? vrai\n- Awa -> 21\n- Ali -> 25\n- Issa -> 22\n[\"Awa\", \"Ali\", \"Issa\"] [21, 25, 22] 68\n0\n25 {\"Awa\": 21, \"Issa\": 22}\n{\"le\": 3, \"chat\": 1, \"et\": 2, \"chien\": 1, \"rat\": 1}\n{6: [\"Awa\", \"Ali\"], 5: []} {1: [\"a\"], 6: [\"Awa\", \"Ali\"], 5: []}\n",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/erreurs.nck",
+  "code": 0,
+  "sortie": "5.0\nProblème : division de 1 par zéro impossible\n(nettoyage)\nAttrapée : index 10 hors limites (la liste a 3 élément(s))\nsolde insuffisant - il manque 30 F\nsolde final : 70\n",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/essai.nck",
+  "code": 0,
+  "sortie": "Bonjour depuis Ouagadougou !\nc'est une grande ville\n20 ! = 2432902008176640000\nnotes triées : [5, 7, 12, 19, 19] | quotient : 12.4\n- mangue : 12 en stock\n- banane : rupture\n- papaye : 4 en stock\nananas à 1.5 F CFA le kg\nmangue à 2.0 F CFA le kg (importé de Bénin)\nerreur attendue : le stock est insuffisant\nfin de l'essai\n",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/fonctions.nck",
+  "code": 0,
+  "sortie": "5\n5! = 120\nSalut Awa !\n15\n",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/fonctions_anonymes.nck",
+  "code": 0,
+  "sortie": "[2, 4, 6, 8, 10, 12]\n[2, 4, 6]\n21\n5\nvrai faux\n-> a\n-> b\n42\n3\nOK\n0\n1\n2\ninconnu\n3\nBonjour ! Bonjour Issa\nnul 0\nyy\n",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/poo_avancee.nck",
+  "code": 0,
+  "sortie": "[carré] petit : 4.0 cm\nUne forme a une aire\ncm\nvrai faux\n50\n(4.0, 6.0) (8.0, 12.0) vrai vrai vrai\n[(1.0, 0.0), (2.0, 2.0), (5.0, 5.0)]\nappel avec [1, 2, 3]\n6\nappel avec [0, 4, 5]\n9\n",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/stdlib.nck",
+  "code": 0,
+  "sortie": "[\n  {\n    \"titre\": \"Apprendre NCK\",\n    \"faite\": false\n  },\n  {\n    \"titre\": \"Écrire un programme\",\n    \"faite\": true\n  }\n]\n- Apprendre NCK | faite : faux\n- Écrire un programme | faite : vrai\nfichier créé : vrai | 10 lignes\nerreur attrapée : fichier introuvable : \"inexistant.txt\"\nNous sommes le 07/12/2026\n2026-12-07\njours avant Noël : 17\narguments : []\nHOME = /home/user\nvrai vrai faux\n",
+  "erreur": ""
+ },
+ {
+  "fichier": "exemples/types.nck",
+  "code": 0,
+  "sortie": "âge : 25\nmoyenne : 12.166666666666666\ntype de prix : reel\n43\n",
+  "erreur": ""
+ }
+]

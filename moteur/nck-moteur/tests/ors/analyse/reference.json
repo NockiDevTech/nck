@@ -1,0 +1,3634 @@
+[
+  {
+    "nom": "types",
+    "source": "classe Point:\n    x: entier\n    y: entier\n\n    fonction norme() -> reel:\n        retourner 0.0\n    fin\nfin\n\nenumeration Couleur:\n    ROUGE, VERT\nfin\n\nfonction doubler(n: entier) -> entier:\n    retourner n * 2\nfin\n\nvariable p: Point = Point(3, 4)\nvariable c: Couleur = Couleur.ROUGE\nvariable noms: liste<texte> = []\nvariable couleurs: liste<Couleur> = []\nvariable total: entier = doubler(p.x)\necrire(total, c, noms, couleurs)",
+    "requetes": [
+      {
+        "requete": {
+          "methode": "analyser"
+        },
+        "resultat": []
+      },
+      {
+        "requete": {
+          "methode": "survol",
+          "ligne": 1,
+          "colonne": 8
+        },
+        "resultat": {
+          "contenu": "```nck\nclasse Point(x: entier, y: entier)\n```\n\nMéthodes : `norme`",
+          "ligne": 1,
+          "colonne": 8,
+          "longueur": 5
+        }
+      },
+      {
+        "requete": {
+          "methode": "definition",
+          "ligne": 1,
+          "colonne": 8
+        },
+        "resultat": {
+          "fichier": "t.nck",
+          "ligne": 1,
+          "colonne": 8
+        }
+      },
+      {
+        "requete": {
+          "methode": "definition",
+          "ligne": 14,
+          "colonne": 10
+        },
+        "resultat": {
+          "fichier": "t.nck",
+          "ligne": 14,
+          "colonne": 10
+        }
+      },
+      {
+        "requete": {
+          "methode": "definition",
+          "ligne": 21,
+          "colonne": 10
+        },
+        "resultat": {
+          "fichier": "t.nck",
+          "ligne": 21,
+          "colonne": 10
+        }
+      },
+      {
+        "requete": {
+          "methode": "survol",
+          "ligne": 10,
+          "colonne": 13
+        },
+        "resultat": {
+          "contenu": "```nck\nenumeration Couleur: ROUGE, VERT\n```",
+          "ligne": 10,
+          "colonne": 13,
+          "longueur": 7
+        }
+      },
+      {
+        "requete": {
+          "methode": "definition",
+          "ligne": 10,
+          "colonne": 13
+        },
+        "resultat": {
+          "fichier": "t.nck",
+          "ligne": 10,
+          "colonne": 13
+        }
+      },
+      {
+        "requete": {
+          "methode": "survol",
+          "ligne": 22,
+          "colonne": 10
+        },
+        "resultat": {
+          "contenu": "```nck\nvariable total: entier\n```",
+          "ligne": 22,
+          "colonne": 10,
+          "longueur": 5
+        }
+      },
+      {
+        "requete": {
+          "methode": "definition",
+          "ligne": 22,
+          "colonne": 10
+        },
+        "resultat": {
+          "fichier": "t.nck",
+          "ligne": 22,
+          "colonne": 10
+        }
+      },
+      {
+        "requete": {
+          "methode": "signature",
+          "ligne": 22,
+          "colonne": 33
+        },
+        "resultat": null
+      },
+      {
+        "requete": {
+          "methode": "completions",
+          "ligne": 22,
+          "colonne": 36
+        },
+        "resultat": [
+          {
+            "nom": "x",
+            "genre": "Field",
+            "detail": "entier",
+            "doc": "champ x: entier",
+            "insertion": "x"
+          },
+          {
+            "nom": "y",
+            "genre": "Field",
+            "detail": "entier",
+            "doc": "champ y: entier",
+            "insertion": "y"
+          },
+          {
+            "nom": "norme",
+            "genre": "Method",
+            "detail": "fonction() -> reel",
+            "doc": "méthode norme() -> reel",
+            "insertion": "norme()"
+          }
+        ]
+      },
+      {
+        "requete": {
+          "methode": "completions",
+          "ligne": 23,
+          "colonne": 33
+        },
+        "resultat": [
+          {
+            "nom": "total",
+            "genre": "Variable",
+            "detail": "entier",
+            "doc": "```nck\nvariable total: entier\n```",
+            "insertion": "total"
+          },
+          {
+            "nom": "couleurs",
+            "genre": "Variable",
+            "detail": "liste<Couleur>",
+            "doc": "```nck\nvariable couleurs: liste<Couleur>\n```",
+            "insertion": "couleurs"
+          },
+          {
+            "nom": "noms",
+            "genre": "Variable",
+            "detail": "liste<texte>",
+            "doc": "```nck\nvariable noms: liste<texte>\n```",
+            "insertion": "noms"
+          },
+          {
+            "nom": "c",
+            "genre": "Variable",
+            "detail": "Couleur",
+            "doc": "```nck\nvariable c: Couleur\n```",
+            "insertion": "c"
+          },
+          {
+            "nom": "p",
+            "genre": "Variable",
+            "detail": "Point",
+            "doc": "```nck\nvariable p: Point\n```",
+            "insertion": "p"
+          },
+          {
+            "nom": "doubler",
+            "genre": "Function",
+            "detail": "fonction(entier) -> entier",
+            "doc": "```nck\nfonction doubler(n: entier) -> entier\n```",
+            "insertion": "doubler("
+          },
+          {
+            "nom": "Couleur",
+            "genre": "Text",
+            "detail": "enumeration",
+            "doc": "```nck\nenumeration Couleur: ROUGE, VERT\n```",
+            "insertion": "Couleur"
+          },
+          {
+            "nom": "Point",
+            "genre": "Class",
+            "detail": "classe",
+            "doc": "```nck\nclasse Point(x: entier, y: entier)\n```\n\nMéthodes : `norme`",
+            "insertion": "Point("
+          },
+          {
+            "nom": "ecrire",
+            "genre": "Function",
+            "detail": "ecrire(...valeurs) -> rien",
+            "doc": "Affiche les valeurs séparées par un espace, puis un retour à la ligne.",
+            "insertion": "ecrire("
+          },
+          {
+            "nom": "lire",
+            "genre": "Function",
+            "detail": "lire(invite: texte = \"\") -> texte",
+            "doc": "Lit une ligne saisie au clavier (sans le retour à la ligne).",
+            "insertion": "lire("
+          },
+          {
+            "nom": "texte",
+            "genre": "Function",
+            "detail": "texte(valeur: quelconque) -> texte",
+            "doc": "Convertit n'importe quelle valeur en texte.",
+            "insertion": "texte("
+          },
+          {
+            "nom": "entier",
+            "genre": "Function",
+            "detail": "entier(valeur: quelconque) -> entier",
+            "doc": "Convertit en entier (\"42\" → 42, 3.9 → 3, vrai → 1). Erreur si impossible.",
+            "insertion": "entier("
+          },
+          {
+            "nom": "reel",
+            "genre": "Function",
+            "detail": "reel(valeur: quelconque) -> reel",
+            "doc": "Convertit en nombre réel (\"2.5\" ou \"2,5\" → 2.5).",
+            "insertion": "reel("
+          },
+          {
+            "nom": "booleen",
+            "genre": "Function",
+            "detail": "booleen(valeur: quelconque) -> booleen",
+            "doc": "Convertit en booléen (\"vrai\"/\"oui\"/\"1\" → vrai).",
+            "insertion": "booleen("
+          },
+          {
+            "nom": "type_de",
+            "genre": "Function",
+            "detail": "type_de(valeur: quelconque) -> texte",
+            "doc": "Nom du type d'une valeur à l'exécution (\"entier\", \"liste\", nom de classe…).",
+            "insertion": "type_de("
+          },
+          {
+            "nom": "est_un",
+            "genre": "Function",
+            "detail": "est_un(valeur: quelconque, classe) -> booleen",
+            "doc": "Vrai si la valeur est une instance de la classe (ou d'une classe enfant).",
+            "insertion": "est_un("
+          },
+          {
+            "nom": "longueur",
+            "genre": "Function",
+            "detail": "longueur(x: liste | texte | dico) -> entier",
+            "doc": "Nombre d'éléments d'une liste ou d'un dico, ou de caractères d'un texte.",
+            "insertion": "longueur("
+          },
+          {
+            "nom": "intervalle",
+            "genre": "Function",
+            "detail": "intervalle(debut: entier, fin: entier, pas: entier = 1) -> liste<entier>",
+            "doc": "Liste d'entiers de `debut` (inclus) à `fin` (exclu). `intervalle(5)` = [0, 1, 2, 3, 4].",
+            "insertion": "intervalle("
+          },
+          {
+            "nom": "ajouter",
+            "genre": "Function",
+            "detail": "ajouter(l: liste<T>, element: T) -> rien",
+            "doc": "Ajoute un élément à la fin de la liste.",
+            "insertion": "ajouter("
+          },
+          {
+            "nom": "retirer",
+            "genre": "Function",
+            "detail": "retirer(l: liste<T>, index: entier = -1) -> T",
+            "doc": "Retire et retourne l'élément à l'index (le dernier par défaut). Pour un dico : `retirer(d, cle)`.",
+            "insertion": "retirer("
+          },
+          {
+            "nom": "inserer",
+            "genre": "Function",
+            "detail": "inserer(l: liste<T>, index: entier, element: T) -> rien",
+            "doc": "Insère un élément à la position donnée.",
+            "insertion": "inserer("
+          },
+          {
+            "nom": "contient",
+            "genre": "Function",
+            "detail": "contient(c: liste | texte | dico, x) -> booleen",
+            "doc": "Vrai si la liste contient `x`, si le texte contient le sous-texte, ou si le dico a la clé.",
+            "insertion": "contient("
+          },
+          {
+            "nom": "cles",
+            "genre": "Function",
+            "detail": "cles(d: dico<K, V>) -> liste<K>",
+            "doc": "Liste des clés du dictionnaire (dans l'ordre d'insertion).",
+            "insertion": "cles("
+          },
+          {
+            "nom": "valeurs",
+            "genre": "Function",
+            "detail": "valeurs(d: dico<K, V>) -> liste<V>",
+            "doc": "Liste des valeurs du dictionnaire.",
+            "insertion": "valeurs("
+          },
+          {
+            "nom": "obtenir",
+            "genre": "Function",
+            "detail": "obtenir(d: dico<K, V>, cle: K, defaut: V) -> V",
+            "doc": "Valeur associée à la clé, ou `defaut` si la clé est absente. Sans `defaut`, le résultat est un `V?` (peut être nul).",
+            "insertion": "obtenir("
+          },
+          {
+            "nom": "fusionner",
+            "genre": "Function",
+            "detail": "fusionner(a: dico, b: dico) -> dico",
+            "doc": "Nouveau dico contenant les entrées de `a` puis de `b` (qui l'emporte).",
+            "insertion": "fusionner("
+          },
+          {
+            "nom": "position",
+            "genre": "Function",
+            "detail": "position(c: liste | texte, x) -> entier",
+            "doc": "Index de la première occurrence, ou -1 si absent.",
+            "insertion": "position("
+          },
+          {
+            "nom": "appliquer",
+            "genre": "Function",
+            "detail": "appliquer(l: liste<T>, f: fonction<T, R>) -> liste<R>",
+            "doc": "Nouvelle liste obtenue en appliquant `f` à chaque élément : `appliquer(l, fonction(x): x * 2)`.",
+            "insertion": "appliquer("
+          },
+          {
+            "nom": "filtrer",
+            "genre": "Function",
+            "detail": "filtrer(l: liste<T>, f: fonction<T, booleen>) -> liste<T>",
+            "doc": "Éléments pour lesquels `f` retourne vrai.",
+            "insertion": "filtrer("
+          },
+          {
+            "nom": "chaque",
+            "genre": "Function",
+            "detail": "chaque(l: liste<T>, f: fonction<T, rien>) -> rien",
+            "doc": "Appelle `f` sur chaque élément (pour les effets, ex : ecrire).",
+            "insertion": "chaque("
+          },
+          {
+            "nom": "trouver",
+            "genre": "Function",
+            "detail": "trouver(l: liste<T>, f: fonction<T, booleen>) -> T?",
+            "doc": "Premier élément pour lequel `f` retourne vrai, ou nul.",
+            "insertion": "trouver("
+          },
+          {
+            "nom": "tous",
+            "genre": "Function",
+            "detail": "tous(l: liste<T>, f: fonction<T, booleen>) -> booleen",
+            "doc": "Vrai si `f` retourne vrai pour tous les éléments.",
+            "insertion": "tous("
+          },
+          {
+            "nom": "au_moins_un",
+            "genre": "Function",
+            "detail": "au_moins_un(l: liste<T>, f: fonction<T, booleen>) -> booleen",
+            "doc": "Vrai si `f` retourne vrai pour au moins un élément.",
+            "insertion": "au_moins_un("
+          },
+          {
+            "nom": "reduire",
+            "genre": "Function",
+            "detail": "reduire(l: liste<T>, f: fonction<R, T, R>, initial: R) -> R",
+            "doc": "Combine les éléments : `reduire(l, fonction(acc, x): acc + x, 0)`.",
+            "insertion": "reduire("
+          },
+          {
+            "nom": "trier",
+            "genre": "Function",
+            "detail": "trier(l: liste<T>) -> liste<T>",
+            "doc": "Nouvelle liste triée par ordre croissant.",
+            "insertion": "trier("
+          },
+          {
+            "nom": "inverser",
+            "genre": "Function",
+            "detail": "inverser(l: liste<T>) -> liste<T>",
+            "doc": "Nouvelle liste dans l'ordre inverse.",
+            "insertion": "inverser("
+          },
+          {
+            "nom": "copier",
+            "genre": "Function",
+            "detail": "copier(x: liste | dico) -> liste | dico",
+            "doc": "Copie superficielle d'une liste ou d'un dico.",
+            "insertion": "copier("
+          },
+          {
+            "nom": "tranche",
+            "genre": "Function",
+            "detail": "tranche(c: liste | texte, debut: entier, fin: entier = longueur) -> liste | texte",
+            "doc": "Sous-liste ou sous-texte de `debut` (inclus) à `fin` (exclu).",
+            "insertion": "tranche("
+          },
+          {
+            "nom": "somme",
+            "genre": "Function",
+            "detail": "somme(l: liste<entier | reel>) -> entier | reel",
+            "doc": "Somme des nombres de la liste.",
+            "insertion": "somme("
+          },
+          {
+            "nom": "minimum",
+            "genre": "Function",
+            "detail": "minimum(l: liste) | minimum(a, b, ...) -> T",
+            "doc": "Plus petite valeur d'une liste ou des arguments.",
+            "insertion": "minimum("
+          },
+          {
+            "nom": "maximum",
+            "genre": "Function",
+            "detail": "maximum(l: liste) | maximum(a, b, ...) -> T",
+            "doc": "Plus grande valeur d'une liste ou des arguments.",
+            "insertion": "maximum("
+          },
+          {
+            "nom": "majuscule",
+            "genre": "Function",
+            "detail": "majuscule(t: texte) -> texte",
+            "doc": "Texte en majuscules.",
+            "insertion": "majuscule("
+          },
+          {
+            "nom": "minuscule",
+            "genre": "Function",
+            "detail": "minuscule(t: texte) -> texte",
+            "doc": "Texte en minuscules.",
+            "insertion": "minuscule("
+          },
+          {
+            "nom": "nettoyer",
+            "genre": "Function",
+            "detail": "nettoyer(t: texte) -> texte",
+            "doc": "Supprime les espaces au début et à la fin.",
+            "insertion": "nettoyer("
+          },
+          {
+            "nom": "remplacer",
+            "genre": "Function",
+            "detail": "remplacer(t: texte, ancien: texte, nouveau: texte) -> texte",
+            "doc": "Remplace toutes les occurrences de `ancien` par `nouveau`.",
+            "insertion": "remplacer("
+          },
+          {
+            "nom": "decouper",
+            "genre": "Function",
+            "detail": "decouper(t: texte, separateur: texte = espaces) -> liste<texte>",
+            "doc": "Découpe le texte en morceaux. Sans séparateur : sur les espaces.",
+            "insertion": "decouper("
+          },
+          {
+            "nom": "joindre",
+            "genre": "Function",
+            "detail": "joindre(l: liste, separateur: texte = \"\") -> texte",
+            "doc": "Assemble les éléments en un texte, séparés par `separateur`.",
+            "insertion": "joindre("
+          },
+          {
+            "nom": "commence_par",
+            "genre": "Function",
+            "detail": "commence_par(t: texte, prefixe: texte) -> booleen",
+            "doc": "Vrai si le texte commence par `prefixe`.",
+            "insertion": "commence_par("
+          },
+          {
+            "nom": "termine_par",
+            "genre": "Function",
+            "detail": "termine_par(t: texte, suffixe: texte) -> booleen",
+            "doc": "Vrai si le texte se termine par `suffixe`.",
+            "insertion": "termine_par("
+          },
+          {
+            "nom": "caractere",
+            "genre": "Function",
+            "detail": "caractere(code: entier) -> texte",
+            "doc": "Caractère correspondant au code Unicode (65 → \"A\").",
+            "insertion": "caractere("
+          },
+          {
+            "nom": "code",
+            "genre": "Function",
+            "detail": "code(c: texte) -> entier",
+            "doc": "Code Unicode d'un caractère (\"A\" → 65).",
+            "insertion": "code("
+          },
+          {
+            "nom": "absolu",
+            "genre": "Function",
+            "detail": "absolu(x: entier | reel) -> entier | reel",
+            "doc": "Valeur absolue.",
+            "insertion": "absolu("
+          },
+          {
+            "nom": "racine",
+            "genre": "Function",
+            "detail": "racine(x: reel) -> reel",
+            "doc": "Racine carrée (erreur si négatif).",
+            "insertion": "racine("
+          },
+          {
+            "nom": "puissance",
+            "genre": "Function",
+            "detail": "puissance(base: reel, exposant: reel) -> reel",
+            "doc": "`base` élevé à la puissance `exposant` (entier si les deux sont entiers).",
+            "insertion": "puissance("
+          },
+          {
+            "nom": "arrondir",
+            "genre": "Function",
+            "detail": "arrondir(x: reel, decimales: entier = 0) -> entier | reel",
+            "doc": "Arrondit (entier sans décimales, réel sinon).",
+            "insertion": "arrondir("
+          },
+          {
+            "nom": "plancher",
+            "genre": "Function",
+            "detail": "plancher(x: reel) -> entier",
+            "doc": "Plus grand entier ≤ x.",
+            "insertion": "plancher("
+          },
+          {
+            "nom": "plafond",
+            "genre": "Function",
+            "detail": "plafond(x: reel) -> entier",
+            "doc": "Plus petit entier ≥ x.",
+            "insertion": "plafond("
+          },
+          {
+            "nom": "division_entiere",
+            "genre": "Function",
+            "detail": "division_entiere(a: entier, b: entier) -> entier",
+            "doc": "Quotient entier (7, 2 → 3). `/` donne toujours un réel.",
+            "insertion": "division_entiere("
+          },
+          {
+            "nom": "aleatoire",
+            "genre": "Function",
+            "detail": "aleatoire() -> reel | aleatoire(max) | aleatoire(min, max) -> entier",
+            "doc": "Réel dans [0, 1[ sans argument ; entier entre les bornes incluses sinon.",
+            "insertion": "aleatoire()"
+          },
+          {
+            "nom": "horloge",
+            "genre": "Function",
+            "detail": "horloge() -> reel",
+            "doc": "Secondes écoulées (haute précision) : pour chronométrer.",
+            "insertion": "horloge()"
+          },
+          {
+            "nom": "attendre",
+            "genre": "Function",
+            "detail": "attendre(secondes: reel) -> rien",
+            "doc": "Met le programme en pause.",
+            "insertion": "attendre("
+          },
+          {
+            "nom": "quitter",
+            "genre": "Function",
+            "detail": "quitter(code: entier = 0) -> rien",
+            "doc": "Arrête le programme avec le code de sortie donné.",
+            "insertion": "quitter("
+          },
+          {
+            "nom": "verifier",
+            "genre": "Function",
+            "detail": "verifier(condition: booleen, message: texte = \"assertion échouée\") -> rien",
+            "doc": "Lève une erreur (attrapable) si la condition est fausse.",
+            "insertion": "verifier("
+          },
+          {
+            "nom": "lire_fichier",
+            "genre": "Function",
+            "detail": "lire_fichier(chemin: texte) -> texte",
+            "doc": "Contenu complet d'un fichier texte (UTF-8). Erreur attrapable si introuvable.",
+            "insertion": "lire_fichier("
+          },
+          {
+            "nom": "lire_lignes",
+            "genre": "Function",
+            "detail": "lire_lignes(chemin: texte) -> liste<texte>",
+            "doc": "Lignes d'un fichier texte.",
+            "insertion": "lire_lignes("
+          },
+          {
+            "nom": "ecrire_fichier",
+            "genre": "Function",
+            "detail": "ecrire_fichier(chemin: texte, contenu: texte) -> rien",
+            "doc": "Écrit le texte dans le fichier (écrase l'existant).",
+            "insertion": "ecrire_fichier("
+          },
+          {
+            "nom": "ajouter_fichier",
+            "genre": "Function",
+            "detail": "ajouter_fichier(chemin: texte, contenu: texte) -> rien",
+            "doc": "Ajoute le texte à la fin du fichier.",
+            "insertion": "ajouter_fichier("
+          },
+          {
+            "nom": "fichier_existe",
+            "genre": "Function",
+            "detail": "fichier_existe(chemin: texte) -> booleen",
+            "doc": "Vrai si le fichier existe.",
+            "insertion": "fichier_existe("
+          },
+          {
+            "nom": "dossier_existe",
+            "genre": "Function",
+            "detail": "dossier_existe(chemin: texte) -> booleen",
+            "doc": "Vrai si le dossier existe.",
+            "insertion": "dossier_existe("
+          },
+          {
+            "nom": "supprimer_fichier",
+            "genre": "Function",
+            "detail": "supprimer_fichier(chemin: texte) -> rien",
+            "doc": "Supprime un fichier.",
+            "insertion": "supprimer_fichier("
+          },
+          {
+            "nom": "creer_dossier",
+            "genre": "Function",
+            "detail": "creer_dossier(chemin: texte) -> rien",
+            "doc": "Crée le dossier (et ses parents) s'il n'existe pas.",
+            "insertion": "creer_dossier("
+          },
+          {
+            "nom": "lister_dossier",
+            "genre": "Function",
+            "detail": "lister_dossier(chemin: texte = \".\") -> liste<texte>",
+            "doc": "Noms des fichiers et dossiers contenus, triés.",
+            "insertion": "lister_dossier("
+          },
+          {
+            "nom": "joindre_chemin",
+            "genre": "Function",
+            "detail": "joindre_chemin(...morceaux: texte) -> texte",
+            "doc": "Assemble des morceaux de chemin avec le bon séparateur.",
+            "insertion": "joindre_chemin("
+          },
+          {
+            "nom": "vers_json",
+            "genre": "Function",
+            "detail": "vers_json(valeur, joli: booleen = faux) -> texte",
+            "doc": "Convertit listes, dicos, objets (leurs champs), nombres, textes, booléens en JSON.",
+            "insertion": "vers_json("
+          },
+          {
+            "nom": "depuis_json",
+            "genre": "Function",
+            "detail": "depuis_json(t: texte) -> quelconque",
+            "doc": "Analyse un texte JSON (dicos, listes…). Erreur attrapable si invalide.",
+            "insertion": "depuis_json("
+          },
+          {
+            "nom": "maintenant",
+            "genre": "Function",
+            "detail": "maintenant() -> reel",
+            "doc": "Horodatage actuel (secondes depuis le 1er janvier 1970).",
+            "insertion": "maintenant()"
+          },
+          {
+            "nom": "date",
+            "genre": "Function",
+            "detail": "date(horodatage: reel = maintenant()) -> dico<texte, entier>",
+            "doc": "Dico avec annee, mois, jour, heure, minute, seconde, jour_semaine (1 = lundi).",
+            "insertion": "date()"
+          },
+          {
+            "nom": "formater_date",
+            "genre": "Function",
+            "detail": "formater_date(format: texte = \"JJ/MM/AAAA hh:mm:ss\", horodatage: reel = maintenant()) -> texte",
+            "doc": "Date formatée : AAAA, AA, MM, JJ, hh, mm, ss.",
+            "insertion": "formater_date()"
+          },
+          {
+            "nom": "creer_date",
+            "genre": "Function",
+            "detail": "creer_date(annee, mois, jour, heure = 0, minute = 0, seconde = 0) -> reel",
+            "doc": "Horodatage d'une date donnée.",
+            "insertion": "creer_date("
+          },
+          {
+            "nom": "arguments",
+            "genre": "Function",
+            "detail": "arguments() -> liste<texte>",
+            "doc": "Arguments passés après le fichier : `nck prog.nck a b` → [\"a\", \"b\"].",
+            "insertion": "arguments()"
+          },
+          {
+            "nom": "variable_env",
+            "genre": "Function",
+            "detail": "variable_env(nom: texte, defaut: texte = \"\") -> texte",
+            "doc": "Valeur d'une variable d'environnement.",
+            "insertion": "variable_env("
+          },
+          {
+            "nom": "dossier_courant",
+            "genre": "Function",
+            "detail": "dossier_courant() -> texte",
+            "doc": "Dossier de travail actuel.",
+            "insertion": "dossier_courant()"
+          },
+          {
+            "nom": "ecrire_erreur",
+            "genre": "Function",
+            "detail": "ecrire_erreur(...valeurs) -> rien",
+            "doc": "Comme `ecrire`, mais sur la sortie d'erreur.",
+            "insertion": "ecrire_erreur("
+          },
+          {
+            "nom": "formater",
+            "genre": "Function",
+            "detail": "formater(modele: texte, ...valeurs) -> texte",
+            "doc": "Remplace chaque `{}` par la valeur suivante (ou `{0}`, `{1}` par position).",
+            "insertion": "formater("
+          },
+          {
+            "nom": "est_nombre",
+            "genre": "Function",
+            "detail": "est_nombre(t: texte) -> booleen",
+            "doc": "Vrai si le texte représente un nombre (\"3.5\", \"-2\").",
+            "insertion": "est_nombre("
+          },
+          {
+            "nom": "est_entier",
+            "genre": "Function",
+            "detail": "est_entier(t: texte) -> booleen",
+            "doc": "Vrai si le texte représente un entier (\"42\", \"-7\").",
+            "insertion": "est_entier("
+          },
+          {
+            "nom": "remplir_gauche",
+            "genre": "Function",
+            "detail": "remplir_gauche(t: texte, taille: entier, car: texte) -> texte",
+            "doc": "Complète à gauche jusqu'à `taille` caractères (\"7\", 3, \"0\" → \"007\").",
+            "insertion": "remplir_gauche("
+          },
+          {
+            "nom": "remplir_droite",
+            "genre": "Function",
+            "detail": "remplir_droite(t: texte, taille: entier, car: texte) -> texte",
+            "doc": "Complète à droite jusqu'à `taille` caractères.",
+            "insertion": "remplir_droite("
+          },
+          {
+            "nom": "Erreur",
+            "genre": "Class",
+            "detail": "classe Erreur(message: texte)",
+            "doc": "Classe de base des erreurs (champ `message: texte`).",
+            "insertion": "Erreur("
+          },
+          {
+            "nom": "abstraite",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Méthode sans corps que les classes enfants doivent implémenter ; la classe ne peut pas être instanciée.",
+            "insertion": "abstraite"
+          },
+          {
+            "nom": "alors",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Expression conditionnelle : `si condition alors valeur sinon autre`.",
+            "insertion": "alors"
+          },
+          {
+            "nom": "arreter",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Sort immédiatement de la boucle en cours.",
+            "insertion": "arreter"
+          },
+          {
+            "nom": "attraper",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Attrape une erreur : `attraper e:` ou `attraper TypeErreur e:`.",
+            "insertion": "attraper"
+          },
+          {
+            "nom": "cas",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Une branche d'un `selon` ; plusieurs valeurs séparées par des virgules.",
+            "insertion": "cas"
+          },
+          {
+            "nom": "classe",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Déclare une classe : champs typés (`nom: texte = defaut`) et méthodes (`fonction …`).",
+            "insertion": "classe"
+          },
+          {
+            "nom": "comme",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Donne un alias à un module importé.",
+            "insertion": "comme"
+          },
+          {
+            "nom": "constante",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Déclare une constante non modifiable : `constante PI = 3.14`.",
+            "insertion": "constante"
+          },
+          {
+            "nom": "continuer",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Passe directement à l'itération suivante de la boucle.",
+            "insertion": "continuer"
+          },
+          {
+            "nom": "dans",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Sépare la variable et la collection dans une boucle `pour`.",
+            "insertion": "dans"
+          },
+          {
+            "nom": "depuis",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Importe des noms précis : `depuis \"fichier.nck\" importer a, b`.",
+            "insertion": "depuis"
+          },
+          {
+            "nom": "enfin",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Bloc toujours exécuté à la fin d'un `essayer`.",
+            "insertion": "enfin"
+          },
+          {
+            "nom": "enumeration",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Ensemble fermé de valeurs nommées : `enumeration Couleur: ROUGE, VERT fin` puis `Couleur.ROUGE`.",
+            "insertion": "enumeration"
+          },
+          {
+            "nom": "essayer",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Bloc protégé : `essayer: … attraper e: … enfin: … fin`.",
+            "insertion": "essayer"
+          },
+          {
+            "nom": "et",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "ET logique (évaluation paresseuse).",
+            "insertion": "et"
+          },
+          {
+            "nom": "faux",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Booléen faux.",
+            "insertion": "faux"
+          },
+          {
+            "nom": "fin",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Termine un bloc (`si`, `tantque`, `pour`, `fonction`, `classe`, `essayer`, `selon`).",
+            "insertion": "fin"
+          },
+          {
+            "nom": "fonction",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Déclare une fonction : `fonction nom(param: type) -> type_retour:` … `fin`.",
+            "insertion": "fonction"
+          },
+          {
+            "nom": "herite",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Héritage : `classe Enfant herite Parent:`.",
+            "insertion": "herite"
+          },
+          {
+            "nom": "importer",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Importe un module : `importer \"fichier.nck\"` (accès via `fichier.nom`) ou `… comme alias`.",
+            "insertion": "importer"
+          },
+          {
+            "nom": "lever",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Lève une erreur : `lever \"message\"` ou `lever MonErreur(...)`.",
+            "insertion": "lever"
+          },
+          {
+            "nom": "non",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Négation logique.",
+            "insertion": "non"
+          },
+          {
+            "nom": "nul",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Absence de valeur.",
+            "insertion": "nul"
+          },
+          {
+            "nom": "ou",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "OU logique (évaluation paresseuse).",
+            "insertion": "ou"
+          },
+          {
+            "nom": "parent",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Dans une méthode, accès à la classe parente : `parent.methode()`.",
+            "insertion": "parent"
+          },
+          {
+            "nom": "pour",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Boucle sur une liste, un texte, un dico ou un intervalle : `pour x dans liste:` / `pour i, x dans liste:`.",
+            "insertion": "pour"
+          },
+          {
+            "nom": "retourner",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Quitte la fonction en renvoyant une valeur (ou rien).",
+            "insertion": "retourner"
+          },
+          {
+            "nom": "selon",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Choix multiple : `selon (valeur): cas 1: … cas 2, 3: … sinon: … fin`.",
+            "insertion": "selon"
+          },
+          {
+            "nom": "si",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Condition : `si (cond): …` puis `sinon si` / `sinon`, terminé par `fin`.",
+            "insertion": "si"
+          },
+          {
+            "nom": "sinon",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Branche exécutée si la condition du `si` (ou les `cas` du `selon`) ne correspond pas.",
+            "insertion": "sinon"
+          },
+          {
+            "nom": "statique",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Méthode de classe, appelée sans objet : `statique fonction creer()` puis `Classe.creer()`.",
+            "insertion": "statique"
+          },
+          {
+            "nom": "tantque",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Boucle tant que la condition est vraie : `tantque (cond): … fin`.",
+            "insertion": "tantque"
+          },
+          {
+            "nom": "variable",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Déclare une variable : `variable nom: type = valeur` (le type peut être déduit).",
+            "insertion": "variable"
+          },
+          {
+            "nom": "vrai",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Booléen vrai.",
+            "insertion": "vrai"
+          },
+          {
+            "nom": "soi",
+            "genre": "Variable",
+            "detail": "objet courant",
+            "doc": "L'objet courant dans une méthode (`soi.champ`).",
+            "insertion": "soi"
+          },
+          {
+            "nom": "entier",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Nombre entier (taille illimitée).",
+            "insertion": "entier"
+          },
+          {
+            "nom": "reel",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Nombre à virgule flottante.",
+            "insertion": "reel"
+          },
+          {
+            "nom": "texte",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Chaîne de caractères (UTF-8).",
+            "insertion": "texte"
+          },
+          {
+            "nom": "booleen",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "`vrai` ou `faux`.",
+            "insertion": "booleen"
+          },
+          {
+            "nom": "liste",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Liste d'éléments : `liste<entier>`.",
+            "insertion": "liste"
+          },
+          {
+            "nom": "dico",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Dictionnaire clé → valeur : `dico<texte, entier>`.",
+            "insertion": "dico"
+          },
+          {
+            "nom": "fonction",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Type fonction : `fonction<param1, param2, retour>`. Fonction anonyme : `fonction(x): x * 2`.",
+            "insertion": "fonction"
+          },
+          {
+            "nom": "quelconque",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "N'importe quelle valeur (vérifiée à l'exécution).",
+            "insertion": "quelconque"
+          },
+          {
+            "nom": "rien",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Type de retour d'une fonction sans valeur.",
+            "insertion": "rien"
+          }
+        ]
+      }
+    ],
+    "enregistrements": [
+      {
+        "nom": "Couleur",
+        "ligne": 10,
+        "colonne": 13,
+        "longueur": 7,
+        "declaration": true,
+        "genre": "enumeration",
+        "type": "enumeration"
+      },
+      {
+        "nom": "Point",
+        "ligne": 1,
+        "colonne": 8,
+        "longueur": 5,
+        "declaration": true,
+        "genre": "classe",
+        "type": "classe"
+      },
+      {
+        "nom": "doubler",
+        "ligne": 14,
+        "colonne": 10,
+        "longueur": 7,
+        "declaration": true,
+        "genre": "fonction",
+        "type": "fonction(entier) -> entier"
+      },
+      {
+        "nom": "soi",
+        "ligne": 5,
+        "colonne": 14,
+        "longueur": 3,
+        "declaration": true,
+        "genre": "soi",
+        "type": "Point"
+      },
+      {
+        "nom": "n",
+        "ligne": 14,
+        "colonne": 18,
+        "longueur": 1,
+        "declaration": true,
+        "genre": "paramètre",
+        "type": "entier"
+      },
+      {
+        "nom": "n",
+        "ligne": 15,
+        "colonne": 15,
+        "longueur": 1,
+        "declaration": false,
+        "genre": "paramètre",
+        "type": "entier"
+      },
+      {
+        "nom": "Point",
+        "ligne": 18,
+        "colonne": 21,
+        "longueur": 5,
+        "declaration": false,
+        "genre": "classe",
+        "type": "classe"
+      },
+      {
+        "nom": "p",
+        "ligne": 18,
+        "colonne": 10,
+        "longueur": 1,
+        "declaration": true,
+        "genre": "variable",
+        "type": "Point"
+      },
+      {
+        "nom": "Couleur",
+        "ligne": 19,
+        "colonne": 23,
+        "longueur": 7,
+        "declaration": false,
+        "genre": "enumeration",
+        "type": "enumeration"
+      },
+      {
+        "nom": "ROUGE",
+        "ligne": 19,
+        "colonne": 31,
+        "longueur": 5,
+        "declaration": false,
+        "genre": "constante",
+        "type": "Couleur"
+      },
+      {
+        "nom": "c",
+        "ligne": 19,
+        "colonne": 10,
+        "longueur": 1,
+        "declaration": true,
+        "genre": "variable",
+        "type": "Couleur"
+      },
+      {
+        "nom": "noms",
+        "ligne": 20,
+        "colonne": 10,
+        "longueur": 4,
+        "declaration": true,
+        "genre": "variable",
+        "type": "liste<texte>"
+      },
+      {
+        "nom": "couleurs",
+        "ligne": 21,
+        "colonne": 10,
+        "longueur": 8,
+        "declaration": true,
+        "genre": "variable",
+        "type": "liste<Couleur>"
+      },
+      {
+        "nom": "doubler",
+        "ligne": 22,
+        "colonne": 26,
+        "longueur": 7,
+        "declaration": false,
+        "genre": "fonction",
+        "type": "fonction(entier) -> entier"
+      },
+      {
+        "nom": "p",
+        "ligne": 22,
+        "colonne": 34,
+        "longueur": 1,
+        "declaration": false,
+        "genre": "variable",
+        "type": "Point"
+      },
+      {
+        "nom": "x",
+        "ligne": 22,
+        "colonne": 36,
+        "longueur": 1,
+        "declaration": false,
+        "genre": "champ",
+        "type": "entier"
+      },
+      {
+        "nom": "total",
+        "ligne": 22,
+        "colonne": 10,
+        "longueur": 5,
+        "declaration": true,
+        "genre": "variable",
+        "type": "entier"
+      },
+      {
+        "nom": "ecrire",
+        "ligne": 23,
+        "colonne": 1,
+        "longueur": 6,
+        "declaration": false,
+        "genre": "natif",
+        "type": "natif"
+      },
+      {
+        "nom": "total",
+        "ligne": 23,
+        "colonne": 8,
+        "longueur": 5,
+        "declaration": false,
+        "genre": "variable",
+        "type": "entier"
+      },
+      {
+        "nom": "c",
+        "ligne": 23,
+        "colonne": 15,
+        "longueur": 1,
+        "declaration": false,
+        "genre": "variable",
+        "type": "Couleur"
+      },
+      {
+        "nom": "noms",
+        "ligne": 23,
+        "colonne": 18,
+        "longueur": 4,
+        "declaration": false,
+        "genre": "variable",
+        "type": "liste<texte>"
+      },
+      {
+        "nom": "couleurs",
+        "ligne": 23,
+        "colonne": 24,
+        "longueur": 8,
+        "declaration": false,
+        "genre": "variable",
+        "type": "liste<Couleur>"
+      }
+    ]
+  },
+  {
+    "nom": "boucles",
+    "source": "classe Compteur:\n    valeur: entier\n\n    fonction ajouter(n: entier) -> rien:\n        soi.valeur = soi.valeur + n\n    fin\nfin\n\nvariable compte: Compteur = Compteur(0)\nvariable paires: dico<texte, entier> = {}\nvariable indices: liste<entier> = [1, 2, 3]\n\npour i, element dans indices:\n    compte.ajouter(element)\nfin\n\npour cle, valeur dans paires:\n    ecrire(cle, valeur)\nfin\n\nessayer:\n    compte.ajouter(1)\nattraper erreur:\n    ecrire(erreur.message)\nfin",
+    "requetes": [
+      {
+        "requete": {
+          "methode": "analyser"
+        },
+        "resultat": []
+      },
+      {
+        "requete": {
+          "methode": "survol",
+          "ligne": 1,
+          "colonne": 8
+        },
+        "resultat": {
+          "contenu": "```nck\nclasse Compteur(valeur: entier)\n```\n\nMéthodes : `ajouter`",
+          "ligne": 1,
+          "colonne": 8,
+          "longueur": 8
+        }
+      },
+      {
+        "requete": {
+          "methode": "definition",
+          "ligne": 1,
+          "colonne": 8
+        },
+        "resultat": {
+          "fichier": "t.nck",
+          "ligne": 1,
+          "colonne": 8
+        }
+      },
+      {
+        "requete": {
+          "methode": "definition",
+          "ligne": 13,
+          "colonne": 9
+        },
+        "resultat": {
+          "fichier": "t.nck",
+          "ligne": 13,
+          "colonne": 9
+        }
+      },
+      {
+        "requete": {
+          "methode": "definition",
+          "ligne": 17,
+          "colonne": 6
+        },
+        "resultat": {
+          "fichier": "t.nck",
+          "ligne": 17,
+          "colonne": 6
+        }
+      },
+      {
+        "requete": {
+          "methode": "completions",
+          "ligne": 14,
+          "colonne": 7
+        },
+        "resultat": [
+          {
+            "nom": "i",
+            "genre": "Variable",
+            "detail": "entier",
+            "doc": "```nck\nvariable i: entier\n```",
+            "insertion": "i"
+          },
+          {
+            "nom": "element",
+            "genre": "Variable",
+            "detail": "entier",
+            "doc": "```nck\nvariable element: entier\n```",
+            "insertion": "element"
+          },
+          {
+            "nom": "indices",
+            "genre": "Variable",
+            "detail": "liste<entier>",
+            "doc": "```nck\nvariable indices: liste<entier>\n```",
+            "insertion": "indices"
+          },
+          {
+            "nom": "paires",
+            "genre": "Variable",
+            "detail": "dico<texte, entier>",
+            "doc": "```nck\nvariable paires: dico<texte, entier>\n```",
+            "insertion": "paires"
+          },
+          {
+            "nom": "compte",
+            "genre": "Variable",
+            "detail": "Compteur",
+            "doc": "```nck\nvariable compte: Compteur\n```",
+            "insertion": "compte"
+          },
+          {
+            "nom": "Compteur",
+            "genre": "Class",
+            "detail": "classe",
+            "doc": "```nck\nclasse Compteur(valeur: entier)\n```\n\nMéthodes : `ajouter`",
+            "insertion": "Compteur("
+          },
+          {
+            "nom": "ecrire",
+            "genre": "Function",
+            "detail": "ecrire(...valeurs) -> rien",
+            "doc": "Affiche les valeurs séparées par un espace, puis un retour à la ligne.",
+            "insertion": "ecrire("
+          },
+          {
+            "nom": "lire",
+            "genre": "Function",
+            "detail": "lire(invite: texte = \"\") -> texte",
+            "doc": "Lit une ligne saisie au clavier (sans le retour à la ligne).",
+            "insertion": "lire("
+          },
+          {
+            "nom": "texte",
+            "genre": "Function",
+            "detail": "texte(valeur: quelconque) -> texte",
+            "doc": "Convertit n'importe quelle valeur en texte.",
+            "insertion": "texte("
+          },
+          {
+            "nom": "entier",
+            "genre": "Function",
+            "detail": "entier(valeur: quelconque) -> entier",
+            "doc": "Convertit en entier (\"42\" → 42, 3.9 → 3, vrai → 1). Erreur si impossible.",
+            "insertion": "entier("
+          },
+          {
+            "nom": "reel",
+            "genre": "Function",
+            "detail": "reel(valeur: quelconque) -> reel",
+            "doc": "Convertit en nombre réel (\"2.5\" ou \"2,5\" → 2.5).",
+            "insertion": "reel("
+          },
+          {
+            "nom": "booleen",
+            "genre": "Function",
+            "detail": "booleen(valeur: quelconque) -> booleen",
+            "doc": "Convertit en booléen (\"vrai\"/\"oui\"/\"1\" → vrai).",
+            "insertion": "booleen("
+          },
+          {
+            "nom": "type_de",
+            "genre": "Function",
+            "detail": "type_de(valeur: quelconque) -> texte",
+            "doc": "Nom du type d'une valeur à l'exécution (\"entier\", \"liste\", nom de classe…).",
+            "insertion": "type_de("
+          },
+          {
+            "nom": "est_un",
+            "genre": "Function",
+            "detail": "est_un(valeur: quelconque, classe) -> booleen",
+            "doc": "Vrai si la valeur est une instance de la classe (ou d'une classe enfant).",
+            "insertion": "est_un("
+          },
+          {
+            "nom": "longueur",
+            "genre": "Function",
+            "detail": "longueur(x: liste | texte | dico) -> entier",
+            "doc": "Nombre d'éléments d'une liste ou d'un dico, ou de caractères d'un texte.",
+            "insertion": "longueur("
+          },
+          {
+            "nom": "intervalle",
+            "genre": "Function",
+            "detail": "intervalle(debut: entier, fin: entier, pas: entier = 1) -> liste<entier>",
+            "doc": "Liste d'entiers de `debut` (inclus) à `fin` (exclu). `intervalle(5)` = [0, 1, 2, 3, 4].",
+            "insertion": "intervalle("
+          },
+          {
+            "nom": "ajouter",
+            "genre": "Function",
+            "detail": "ajouter(l: liste<T>, element: T) -> rien",
+            "doc": "Ajoute un élément à la fin de la liste.",
+            "insertion": "ajouter("
+          },
+          {
+            "nom": "retirer",
+            "genre": "Function",
+            "detail": "retirer(l: liste<T>, index: entier = -1) -> T",
+            "doc": "Retire et retourne l'élément à l'index (le dernier par défaut). Pour un dico : `retirer(d, cle)`.",
+            "insertion": "retirer("
+          },
+          {
+            "nom": "inserer",
+            "genre": "Function",
+            "detail": "inserer(l: liste<T>, index: entier, element: T) -> rien",
+            "doc": "Insère un élément à la position donnée.",
+            "insertion": "inserer("
+          },
+          {
+            "nom": "contient",
+            "genre": "Function",
+            "detail": "contient(c: liste | texte | dico, x) -> booleen",
+            "doc": "Vrai si la liste contient `x`, si le texte contient le sous-texte, ou si le dico a la clé.",
+            "insertion": "contient("
+          },
+          {
+            "nom": "cles",
+            "genre": "Function",
+            "detail": "cles(d: dico<K, V>) -> liste<K>",
+            "doc": "Liste des clés du dictionnaire (dans l'ordre d'insertion).",
+            "insertion": "cles("
+          },
+          {
+            "nom": "valeurs",
+            "genre": "Function",
+            "detail": "valeurs(d: dico<K, V>) -> liste<V>",
+            "doc": "Liste des valeurs du dictionnaire.",
+            "insertion": "valeurs("
+          },
+          {
+            "nom": "obtenir",
+            "genre": "Function",
+            "detail": "obtenir(d: dico<K, V>, cle: K, defaut: V) -> V",
+            "doc": "Valeur associée à la clé, ou `defaut` si la clé est absente. Sans `defaut`, le résultat est un `V?` (peut être nul).",
+            "insertion": "obtenir("
+          },
+          {
+            "nom": "fusionner",
+            "genre": "Function",
+            "detail": "fusionner(a: dico, b: dico) -> dico",
+            "doc": "Nouveau dico contenant les entrées de `a` puis de `b` (qui l'emporte).",
+            "insertion": "fusionner("
+          },
+          {
+            "nom": "position",
+            "genre": "Function",
+            "detail": "position(c: liste | texte, x) -> entier",
+            "doc": "Index de la première occurrence, ou -1 si absent.",
+            "insertion": "position("
+          },
+          {
+            "nom": "appliquer",
+            "genre": "Function",
+            "detail": "appliquer(l: liste<T>, f: fonction<T, R>) -> liste<R>",
+            "doc": "Nouvelle liste obtenue en appliquant `f` à chaque élément : `appliquer(l, fonction(x): x * 2)`.",
+            "insertion": "appliquer("
+          },
+          {
+            "nom": "filtrer",
+            "genre": "Function",
+            "detail": "filtrer(l: liste<T>, f: fonction<T, booleen>) -> liste<T>",
+            "doc": "Éléments pour lesquels `f` retourne vrai.",
+            "insertion": "filtrer("
+          },
+          {
+            "nom": "chaque",
+            "genre": "Function",
+            "detail": "chaque(l: liste<T>, f: fonction<T, rien>) -> rien",
+            "doc": "Appelle `f` sur chaque élément (pour les effets, ex : ecrire).",
+            "insertion": "chaque("
+          },
+          {
+            "nom": "trouver",
+            "genre": "Function",
+            "detail": "trouver(l: liste<T>, f: fonction<T, booleen>) -> T?",
+            "doc": "Premier élément pour lequel `f` retourne vrai, ou nul.",
+            "insertion": "trouver("
+          },
+          {
+            "nom": "tous",
+            "genre": "Function",
+            "detail": "tous(l: liste<T>, f: fonction<T, booleen>) -> booleen",
+            "doc": "Vrai si `f` retourne vrai pour tous les éléments.",
+            "insertion": "tous("
+          },
+          {
+            "nom": "au_moins_un",
+            "genre": "Function",
+            "detail": "au_moins_un(l: liste<T>, f: fonction<T, booleen>) -> booleen",
+            "doc": "Vrai si `f` retourne vrai pour au moins un élément.",
+            "insertion": "au_moins_un("
+          },
+          {
+            "nom": "reduire",
+            "genre": "Function",
+            "detail": "reduire(l: liste<T>, f: fonction<R, T, R>, initial: R) -> R",
+            "doc": "Combine les éléments : `reduire(l, fonction(acc, x): acc + x, 0)`.",
+            "insertion": "reduire("
+          },
+          {
+            "nom": "trier",
+            "genre": "Function",
+            "detail": "trier(l: liste<T>) -> liste<T>",
+            "doc": "Nouvelle liste triée par ordre croissant.",
+            "insertion": "trier("
+          },
+          {
+            "nom": "inverser",
+            "genre": "Function",
+            "detail": "inverser(l: liste<T>) -> liste<T>",
+            "doc": "Nouvelle liste dans l'ordre inverse.",
+            "insertion": "inverser("
+          },
+          {
+            "nom": "copier",
+            "genre": "Function",
+            "detail": "copier(x: liste | dico) -> liste | dico",
+            "doc": "Copie superficielle d'une liste ou d'un dico.",
+            "insertion": "copier("
+          },
+          {
+            "nom": "tranche",
+            "genre": "Function",
+            "detail": "tranche(c: liste | texte, debut: entier, fin: entier = longueur) -> liste | texte",
+            "doc": "Sous-liste ou sous-texte de `debut` (inclus) à `fin` (exclu).",
+            "insertion": "tranche("
+          },
+          {
+            "nom": "somme",
+            "genre": "Function",
+            "detail": "somme(l: liste<entier | reel>) -> entier | reel",
+            "doc": "Somme des nombres de la liste.",
+            "insertion": "somme("
+          },
+          {
+            "nom": "minimum",
+            "genre": "Function",
+            "detail": "minimum(l: liste) | minimum(a, b, ...) -> T",
+            "doc": "Plus petite valeur d'une liste ou des arguments.",
+            "insertion": "minimum("
+          },
+          {
+            "nom": "maximum",
+            "genre": "Function",
+            "detail": "maximum(l: liste) | maximum(a, b, ...) -> T",
+            "doc": "Plus grande valeur d'une liste ou des arguments.",
+            "insertion": "maximum("
+          },
+          {
+            "nom": "majuscule",
+            "genre": "Function",
+            "detail": "majuscule(t: texte) -> texte",
+            "doc": "Texte en majuscules.",
+            "insertion": "majuscule("
+          },
+          {
+            "nom": "minuscule",
+            "genre": "Function",
+            "detail": "minuscule(t: texte) -> texte",
+            "doc": "Texte en minuscules.",
+            "insertion": "minuscule("
+          },
+          {
+            "nom": "nettoyer",
+            "genre": "Function",
+            "detail": "nettoyer(t: texte) -> texte",
+            "doc": "Supprime les espaces au début et à la fin.",
+            "insertion": "nettoyer("
+          },
+          {
+            "nom": "remplacer",
+            "genre": "Function",
+            "detail": "remplacer(t: texte, ancien: texte, nouveau: texte) -> texte",
+            "doc": "Remplace toutes les occurrences de `ancien` par `nouveau`.",
+            "insertion": "remplacer("
+          },
+          {
+            "nom": "decouper",
+            "genre": "Function",
+            "detail": "decouper(t: texte, separateur: texte = espaces) -> liste<texte>",
+            "doc": "Découpe le texte en morceaux. Sans séparateur : sur les espaces.",
+            "insertion": "decouper("
+          },
+          {
+            "nom": "joindre",
+            "genre": "Function",
+            "detail": "joindre(l: liste, separateur: texte = \"\") -> texte",
+            "doc": "Assemble les éléments en un texte, séparés par `separateur`.",
+            "insertion": "joindre("
+          },
+          {
+            "nom": "commence_par",
+            "genre": "Function",
+            "detail": "commence_par(t: texte, prefixe: texte) -> booleen",
+            "doc": "Vrai si le texte commence par `prefixe`.",
+            "insertion": "commence_par("
+          },
+          {
+            "nom": "termine_par",
+            "genre": "Function",
+            "detail": "termine_par(t: texte, suffixe: texte) -> booleen",
+            "doc": "Vrai si le texte se termine par `suffixe`.",
+            "insertion": "termine_par("
+          },
+          {
+            "nom": "caractere",
+            "genre": "Function",
+            "detail": "caractere(code: entier) -> texte",
+            "doc": "Caractère correspondant au code Unicode (65 → \"A\").",
+            "insertion": "caractere("
+          },
+          {
+            "nom": "code",
+            "genre": "Function",
+            "detail": "code(c: texte) -> entier",
+            "doc": "Code Unicode d'un caractère (\"A\" → 65).",
+            "insertion": "code("
+          },
+          {
+            "nom": "absolu",
+            "genre": "Function",
+            "detail": "absolu(x: entier | reel) -> entier | reel",
+            "doc": "Valeur absolue.",
+            "insertion": "absolu("
+          },
+          {
+            "nom": "racine",
+            "genre": "Function",
+            "detail": "racine(x: reel) -> reel",
+            "doc": "Racine carrée (erreur si négatif).",
+            "insertion": "racine("
+          },
+          {
+            "nom": "puissance",
+            "genre": "Function",
+            "detail": "puissance(base: reel, exposant: reel) -> reel",
+            "doc": "`base` élevé à la puissance `exposant` (entier si les deux sont entiers).",
+            "insertion": "puissance("
+          },
+          {
+            "nom": "arrondir",
+            "genre": "Function",
+            "detail": "arrondir(x: reel, decimales: entier = 0) -> entier | reel",
+            "doc": "Arrondit (entier sans décimales, réel sinon).",
+            "insertion": "arrondir("
+          },
+          {
+            "nom": "plancher",
+            "genre": "Function",
+            "detail": "plancher(x: reel) -> entier",
+            "doc": "Plus grand entier ≤ x.",
+            "insertion": "plancher("
+          },
+          {
+            "nom": "plafond",
+            "genre": "Function",
+            "detail": "plafond(x: reel) -> entier",
+            "doc": "Plus petit entier ≥ x.",
+            "insertion": "plafond("
+          },
+          {
+            "nom": "division_entiere",
+            "genre": "Function",
+            "detail": "division_entiere(a: entier, b: entier) -> entier",
+            "doc": "Quotient entier (7, 2 → 3). `/` donne toujours un réel.",
+            "insertion": "division_entiere("
+          },
+          {
+            "nom": "aleatoire",
+            "genre": "Function",
+            "detail": "aleatoire() -> reel | aleatoire(max) | aleatoire(min, max) -> entier",
+            "doc": "Réel dans [0, 1[ sans argument ; entier entre les bornes incluses sinon.",
+            "insertion": "aleatoire()"
+          },
+          {
+            "nom": "horloge",
+            "genre": "Function",
+            "detail": "horloge() -> reel",
+            "doc": "Secondes écoulées (haute précision) : pour chronométrer.",
+            "insertion": "horloge()"
+          },
+          {
+            "nom": "attendre",
+            "genre": "Function",
+            "detail": "attendre(secondes: reel) -> rien",
+            "doc": "Met le programme en pause.",
+            "insertion": "attendre("
+          },
+          {
+            "nom": "quitter",
+            "genre": "Function",
+            "detail": "quitter(code: entier = 0) -> rien",
+            "doc": "Arrête le programme avec le code de sortie donné.",
+            "insertion": "quitter("
+          },
+          {
+            "nom": "verifier",
+            "genre": "Function",
+            "detail": "verifier(condition: booleen, message: texte = \"assertion échouée\") -> rien",
+            "doc": "Lève une erreur (attrapable) si la condition est fausse.",
+            "insertion": "verifier("
+          },
+          {
+            "nom": "lire_fichier",
+            "genre": "Function",
+            "detail": "lire_fichier(chemin: texte) -> texte",
+            "doc": "Contenu complet d'un fichier texte (UTF-8). Erreur attrapable si introuvable.",
+            "insertion": "lire_fichier("
+          },
+          {
+            "nom": "lire_lignes",
+            "genre": "Function",
+            "detail": "lire_lignes(chemin: texte) -> liste<texte>",
+            "doc": "Lignes d'un fichier texte.",
+            "insertion": "lire_lignes("
+          },
+          {
+            "nom": "ecrire_fichier",
+            "genre": "Function",
+            "detail": "ecrire_fichier(chemin: texte, contenu: texte) -> rien",
+            "doc": "Écrit le texte dans le fichier (écrase l'existant).",
+            "insertion": "ecrire_fichier("
+          },
+          {
+            "nom": "ajouter_fichier",
+            "genre": "Function",
+            "detail": "ajouter_fichier(chemin: texte, contenu: texte) -> rien",
+            "doc": "Ajoute le texte à la fin du fichier.",
+            "insertion": "ajouter_fichier("
+          },
+          {
+            "nom": "fichier_existe",
+            "genre": "Function",
+            "detail": "fichier_existe(chemin: texte) -> booleen",
+            "doc": "Vrai si le fichier existe.",
+            "insertion": "fichier_existe("
+          },
+          {
+            "nom": "dossier_existe",
+            "genre": "Function",
+            "detail": "dossier_existe(chemin: texte) -> booleen",
+            "doc": "Vrai si le dossier existe.",
+            "insertion": "dossier_existe("
+          },
+          {
+            "nom": "supprimer_fichier",
+            "genre": "Function",
+            "detail": "supprimer_fichier(chemin: texte) -> rien",
+            "doc": "Supprime un fichier.",
+            "insertion": "supprimer_fichier("
+          },
+          {
+            "nom": "creer_dossier",
+            "genre": "Function",
+            "detail": "creer_dossier(chemin: texte) -> rien",
+            "doc": "Crée le dossier (et ses parents) s'il n'existe pas.",
+            "insertion": "creer_dossier("
+          },
+          {
+            "nom": "lister_dossier",
+            "genre": "Function",
+            "detail": "lister_dossier(chemin: texte = \".\") -> liste<texte>",
+            "doc": "Noms des fichiers et dossiers contenus, triés.",
+            "insertion": "lister_dossier("
+          },
+          {
+            "nom": "joindre_chemin",
+            "genre": "Function",
+            "detail": "joindre_chemin(...morceaux: texte) -> texte",
+            "doc": "Assemble des morceaux de chemin avec le bon séparateur.",
+            "insertion": "joindre_chemin("
+          },
+          {
+            "nom": "vers_json",
+            "genre": "Function",
+            "detail": "vers_json(valeur, joli: booleen = faux) -> texte",
+            "doc": "Convertit listes, dicos, objets (leurs champs), nombres, textes, booléens en JSON.",
+            "insertion": "vers_json("
+          },
+          {
+            "nom": "depuis_json",
+            "genre": "Function",
+            "detail": "depuis_json(t: texte) -> quelconque",
+            "doc": "Analyse un texte JSON (dicos, listes…). Erreur attrapable si invalide.",
+            "insertion": "depuis_json("
+          },
+          {
+            "nom": "maintenant",
+            "genre": "Function",
+            "detail": "maintenant() -> reel",
+            "doc": "Horodatage actuel (secondes depuis le 1er janvier 1970).",
+            "insertion": "maintenant()"
+          },
+          {
+            "nom": "date",
+            "genre": "Function",
+            "detail": "date(horodatage: reel = maintenant()) -> dico<texte, entier>",
+            "doc": "Dico avec annee, mois, jour, heure, minute, seconde, jour_semaine (1 = lundi).",
+            "insertion": "date()"
+          },
+          {
+            "nom": "formater_date",
+            "genre": "Function",
+            "detail": "formater_date(format: texte = \"JJ/MM/AAAA hh:mm:ss\", horodatage: reel = maintenant()) -> texte",
+            "doc": "Date formatée : AAAA, AA, MM, JJ, hh, mm, ss.",
+            "insertion": "formater_date()"
+          },
+          {
+            "nom": "creer_date",
+            "genre": "Function",
+            "detail": "creer_date(annee, mois, jour, heure = 0, minute = 0, seconde = 0) -> reel",
+            "doc": "Horodatage d'une date donnée.",
+            "insertion": "creer_date("
+          },
+          {
+            "nom": "arguments",
+            "genre": "Function",
+            "detail": "arguments() -> liste<texte>",
+            "doc": "Arguments passés après le fichier : `nck prog.nck a b` → [\"a\", \"b\"].",
+            "insertion": "arguments()"
+          },
+          {
+            "nom": "variable_env",
+            "genre": "Function",
+            "detail": "variable_env(nom: texte, defaut: texte = \"\") -> texte",
+            "doc": "Valeur d'une variable d'environnement.",
+            "insertion": "variable_env("
+          },
+          {
+            "nom": "dossier_courant",
+            "genre": "Function",
+            "detail": "dossier_courant() -> texte",
+            "doc": "Dossier de travail actuel.",
+            "insertion": "dossier_courant()"
+          },
+          {
+            "nom": "ecrire_erreur",
+            "genre": "Function",
+            "detail": "ecrire_erreur(...valeurs) -> rien",
+            "doc": "Comme `ecrire`, mais sur la sortie d'erreur.",
+            "insertion": "ecrire_erreur("
+          },
+          {
+            "nom": "formater",
+            "genre": "Function",
+            "detail": "formater(modele: texte, ...valeurs) -> texte",
+            "doc": "Remplace chaque `{}` par la valeur suivante (ou `{0}`, `{1}` par position).",
+            "insertion": "formater("
+          },
+          {
+            "nom": "est_nombre",
+            "genre": "Function",
+            "detail": "est_nombre(t: texte) -> booleen",
+            "doc": "Vrai si le texte représente un nombre (\"3.5\", \"-2\").",
+            "insertion": "est_nombre("
+          },
+          {
+            "nom": "est_entier",
+            "genre": "Function",
+            "detail": "est_entier(t: texte) -> booleen",
+            "doc": "Vrai si le texte représente un entier (\"42\", \"-7\").",
+            "insertion": "est_entier("
+          },
+          {
+            "nom": "remplir_gauche",
+            "genre": "Function",
+            "detail": "remplir_gauche(t: texte, taille: entier, car: texte) -> texte",
+            "doc": "Complète à gauche jusqu'à `taille` caractères (\"7\", 3, \"0\" → \"007\").",
+            "insertion": "remplir_gauche("
+          },
+          {
+            "nom": "remplir_droite",
+            "genre": "Function",
+            "detail": "remplir_droite(t: texte, taille: entier, car: texte) -> texte",
+            "doc": "Complète à droite jusqu'à `taille` caractères.",
+            "insertion": "remplir_droite("
+          },
+          {
+            "nom": "Erreur",
+            "genre": "Class",
+            "detail": "classe Erreur(message: texte)",
+            "doc": "Classe de base des erreurs (champ `message: texte`).",
+            "insertion": "Erreur("
+          },
+          {
+            "nom": "abstraite",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Méthode sans corps que les classes enfants doivent implémenter ; la classe ne peut pas être instanciée.",
+            "insertion": "abstraite"
+          },
+          {
+            "nom": "alors",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Expression conditionnelle : `si condition alors valeur sinon autre`.",
+            "insertion": "alors"
+          },
+          {
+            "nom": "arreter",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Sort immédiatement de la boucle en cours.",
+            "insertion": "arreter"
+          },
+          {
+            "nom": "attraper",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Attrape une erreur : `attraper e:` ou `attraper TypeErreur e:`.",
+            "insertion": "attraper"
+          },
+          {
+            "nom": "cas",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Une branche d'un `selon` ; plusieurs valeurs séparées par des virgules.",
+            "insertion": "cas"
+          },
+          {
+            "nom": "classe",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Déclare une classe : champs typés (`nom: texte = defaut`) et méthodes (`fonction …`).",
+            "insertion": "classe"
+          },
+          {
+            "nom": "comme",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Donne un alias à un module importé.",
+            "insertion": "comme"
+          },
+          {
+            "nom": "constante",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Déclare une constante non modifiable : `constante PI = 3.14`.",
+            "insertion": "constante"
+          },
+          {
+            "nom": "continuer",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Passe directement à l'itération suivante de la boucle.",
+            "insertion": "continuer"
+          },
+          {
+            "nom": "dans",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Sépare la variable et la collection dans une boucle `pour`.",
+            "insertion": "dans"
+          },
+          {
+            "nom": "depuis",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Importe des noms précis : `depuis \"fichier.nck\" importer a, b`.",
+            "insertion": "depuis"
+          },
+          {
+            "nom": "enfin",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Bloc toujours exécuté à la fin d'un `essayer`.",
+            "insertion": "enfin"
+          },
+          {
+            "nom": "enumeration",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Ensemble fermé de valeurs nommées : `enumeration Couleur: ROUGE, VERT fin` puis `Couleur.ROUGE`.",
+            "insertion": "enumeration"
+          },
+          {
+            "nom": "essayer",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Bloc protégé : `essayer: … attraper e: … enfin: … fin`.",
+            "insertion": "essayer"
+          },
+          {
+            "nom": "et",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "ET logique (évaluation paresseuse).",
+            "insertion": "et"
+          },
+          {
+            "nom": "faux",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Booléen faux.",
+            "insertion": "faux"
+          },
+          {
+            "nom": "fin",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Termine un bloc (`si`, `tantque`, `pour`, `fonction`, `classe`, `essayer`, `selon`).",
+            "insertion": "fin"
+          },
+          {
+            "nom": "fonction",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Déclare une fonction : `fonction nom(param: type) -> type_retour:` … `fin`.",
+            "insertion": "fonction"
+          },
+          {
+            "nom": "herite",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Héritage : `classe Enfant herite Parent:`.",
+            "insertion": "herite"
+          },
+          {
+            "nom": "importer",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Importe un module : `importer \"fichier.nck\"` (accès via `fichier.nom`) ou `… comme alias`.",
+            "insertion": "importer"
+          },
+          {
+            "nom": "lever",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Lève une erreur : `lever \"message\"` ou `lever MonErreur(...)`.",
+            "insertion": "lever"
+          },
+          {
+            "nom": "non",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Négation logique.",
+            "insertion": "non"
+          },
+          {
+            "nom": "nul",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Absence de valeur.",
+            "insertion": "nul"
+          },
+          {
+            "nom": "ou",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "OU logique (évaluation paresseuse).",
+            "insertion": "ou"
+          },
+          {
+            "nom": "parent",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Dans une méthode, accès à la classe parente : `parent.methode()`.",
+            "insertion": "parent"
+          },
+          {
+            "nom": "pour",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Boucle sur une liste, un texte, un dico ou un intervalle : `pour x dans liste:` / `pour i, x dans liste:`.",
+            "insertion": "pour"
+          },
+          {
+            "nom": "retourner",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Quitte la fonction en renvoyant une valeur (ou rien).",
+            "insertion": "retourner"
+          },
+          {
+            "nom": "selon",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Choix multiple : `selon (valeur): cas 1: … cas 2, 3: … sinon: … fin`.",
+            "insertion": "selon"
+          },
+          {
+            "nom": "si",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Condition : `si (cond): …` puis `sinon si` / `sinon`, terminé par `fin`.",
+            "insertion": "si"
+          },
+          {
+            "nom": "sinon",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Branche exécutée si la condition du `si` (ou les `cas` du `selon`) ne correspond pas.",
+            "insertion": "sinon"
+          },
+          {
+            "nom": "statique",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Méthode de classe, appelée sans objet : `statique fonction creer()` puis `Classe.creer()`.",
+            "insertion": "statique"
+          },
+          {
+            "nom": "tantque",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Boucle tant que la condition est vraie : `tantque (cond): … fin`.",
+            "insertion": "tantque"
+          },
+          {
+            "nom": "variable",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Déclare une variable : `variable nom: type = valeur` (le type peut être déduit).",
+            "insertion": "variable"
+          },
+          {
+            "nom": "vrai",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Booléen vrai.",
+            "insertion": "vrai"
+          },
+          {
+            "nom": "soi",
+            "genre": "Variable",
+            "detail": "objet courant",
+            "doc": "L'objet courant dans une méthode (`soi.champ`).",
+            "insertion": "soi"
+          },
+          {
+            "nom": "entier",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Nombre entier (taille illimitée).",
+            "insertion": "entier"
+          },
+          {
+            "nom": "reel",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Nombre à virgule flottante.",
+            "insertion": "reel"
+          },
+          {
+            "nom": "texte",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Chaîne de caractères (UTF-8).",
+            "insertion": "texte"
+          },
+          {
+            "nom": "booleen",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "`vrai` ou `faux`.",
+            "insertion": "booleen"
+          },
+          {
+            "nom": "liste",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Liste d'éléments : `liste<entier>`.",
+            "insertion": "liste"
+          },
+          {
+            "nom": "dico",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Dictionnaire clé → valeur : `dico<texte, entier>`.",
+            "insertion": "dico"
+          },
+          {
+            "nom": "fonction",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Type fonction : `fonction<param1, param2, retour>`. Fonction anonyme : `fonction(x): x * 2`.",
+            "insertion": "fonction"
+          },
+          {
+            "nom": "quelconque",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "N'importe quelle valeur (vérifiée à l'exécution).",
+            "insertion": "quelconque"
+          },
+          {
+            "nom": "rien",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Type de retour d'une fonction sans valeur.",
+            "insertion": "rien"
+          }
+        ]
+      },
+      {
+        "requete": {
+          "methode": "signature",
+          "ligne": 14,
+          "colonne": 12
+        },
+        "resultat": null
+      }
+    ],
+    "enregistrements": [
+      {
+        "nom": "Compteur",
+        "ligne": 1,
+        "colonne": 8,
+        "longueur": 8,
+        "declaration": true,
+        "genre": "classe",
+        "type": "classe"
+      },
+      {
+        "nom": "soi",
+        "ligne": 4,
+        "colonne": 14,
+        "longueur": 3,
+        "declaration": true,
+        "genre": "soi",
+        "type": "Compteur"
+      },
+      {
+        "nom": "n",
+        "ligne": 4,
+        "colonne": 22,
+        "longueur": 1,
+        "declaration": true,
+        "genre": "paramètre",
+        "type": "entier"
+      },
+      {
+        "nom": "soi",
+        "ligne": 5,
+        "colonne": 9,
+        "longueur": 3,
+        "declaration": false,
+        "genre": "soi",
+        "type": "Compteur"
+      },
+      {
+        "nom": "valeur",
+        "ligne": 5,
+        "colonne": 13,
+        "longueur": 6,
+        "declaration": false,
+        "genre": "champ",
+        "type": "entier"
+      },
+      {
+        "nom": "soi",
+        "ligne": 5,
+        "colonne": 22,
+        "longueur": 3,
+        "declaration": false,
+        "genre": "soi",
+        "type": "Compteur"
+      },
+      {
+        "nom": "valeur",
+        "ligne": 5,
+        "colonne": 26,
+        "longueur": 6,
+        "declaration": false,
+        "genre": "champ",
+        "type": "entier"
+      },
+      {
+        "nom": "n",
+        "ligne": 5,
+        "colonne": 35,
+        "longueur": 1,
+        "declaration": false,
+        "genre": "paramètre",
+        "type": "entier"
+      },
+      {
+        "nom": "Compteur",
+        "ligne": 9,
+        "colonne": 29,
+        "longueur": 8,
+        "declaration": false,
+        "genre": "classe",
+        "type": "classe"
+      },
+      {
+        "nom": "compte",
+        "ligne": 9,
+        "colonne": 10,
+        "longueur": 6,
+        "declaration": true,
+        "genre": "variable",
+        "type": "Compteur"
+      },
+      {
+        "nom": "paires",
+        "ligne": 10,
+        "colonne": 10,
+        "longueur": 6,
+        "declaration": true,
+        "genre": "variable",
+        "type": "dico<texte, entier>"
+      },
+      {
+        "nom": "indices",
+        "ligne": 11,
+        "colonne": 10,
+        "longueur": 7,
+        "declaration": true,
+        "genre": "variable",
+        "type": "liste<entier>"
+      },
+      {
+        "nom": "indices",
+        "ligne": 13,
+        "colonne": 22,
+        "longueur": 7,
+        "declaration": false,
+        "genre": "variable",
+        "type": "liste<entier>"
+      },
+      {
+        "nom": "i",
+        "ligne": 13,
+        "colonne": 6,
+        "longueur": 1,
+        "declaration": true,
+        "genre": "variable",
+        "type": "entier"
+      },
+      {
+        "nom": "element",
+        "ligne": 13,
+        "colonne": 9,
+        "longueur": 7,
+        "declaration": true,
+        "genre": "variable",
+        "type": "entier"
+      },
+      {
+        "nom": "compte",
+        "ligne": 14,
+        "colonne": 5,
+        "longueur": 6,
+        "declaration": false,
+        "genre": "variable",
+        "type": "Compteur"
+      },
+      {
+        "nom": "compte",
+        "ligne": 14,
+        "colonne": 5,
+        "longueur": 6,
+        "declaration": false,
+        "genre": "variable",
+        "type": "Compteur"
+      },
+      {
+        "nom": "ajouter",
+        "ligne": 14,
+        "colonne": 12,
+        "longueur": 7,
+        "declaration": false,
+        "genre": "méthode",
+        "type": "fonction(entier) -> rien"
+      },
+      {
+        "nom": "element",
+        "ligne": 14,
+        "colonne": 20,
+        "longueur": 7,
+        "declaration": false,
+        "genre": "variable",
+        "type": "entier"
+      },
+      {
+        "nom": "paires",
+        "ligne": 17,
+        "colonne": 23,
+        "longueur": 6,
+        "declaration": false,
+        "genre": "variable",
+        "type": "dico<texte, entier>"
+      },
+      {
+        "nom": "cle",
+        "ligne": 17,
+        "colonne": 6,
+        "longueur": 3,
+        "declaration": true,
+        "genre": "variable",
+        "type": "texte"
+      },
+      {
+        "nom": "valeur",
+        "ligne": 17,
+        "colonne": 11,
+        "longueur": 6,
+        "declaration": true,
+        "genre": "variable",
+        "type": "entier"
+      },
+      {
+        "nom": "ecrire",
+        "ligne": 18,
+        "colonne": 5,
+        "longueur": 6,
+        "declaration": false,
+        "genre": "natif",
+        "type": "natif"
+      },
+      {
+        "nom": "cle",
+        "ligne": 18,
+        "colonne": 12,
+        "longueur": 3,
+        "declaration": false,
+        "genre": "variable",
+        "type": "texte"
+      },
+      {
+        "nom": "valeur",
+        "ligne": 18,
+        "colonne": 17,
+        "longueur": 6,
+        "declaration": false,
+        "genre": "variable",
+        "type": "entier"
+      },
+      {
+        "nom": "compte",
+        "ligne": 22,
+        "colonne": 5,
+        "longueur": 6,
+        "declaration": false,
+        "genre": "variable",
+        "type": "Compteur"
+      },
+      {
+        "nom": "compte",
+        "ligne": 22,
+        "colonne": 5,
+        "longueur": 6,
+        "declaration": false,
+        "genre": "variable",
+        "type": "Compteur"
+      },
+      {
+        "nom": "ajouter",
+        "ligne": 22,
+        "colonne": 12,
+        "longueur": 7,
+        "declaration": false,
+        "genre": "méthode",
+        "type": "fonction(entier) -> rien"
+      },
+      {
+        "nom": "erreur",
+        "ligne": 23,
+        "colonne": 10,
+        "longueur": 6,
+        "declaration": true,
+        "genre": "variable",
+        "type": "Erreur"
+      },
+      {
+        "nom": "ecrire",
+        "ligne": 24,
+        "colonne": 5,
+        "longueur": 6,
+        "declaration": false,
+        "genre": "natif",
+        "type": "natif"
+      },
+      {
+        "nom": "erreur",
+        "ligne": 24,
+        "colonne": 12,
+        "longueur": 6,
+        "declaration": false,
+        "genre": "variable",
+        "type": "Erreur"
+      },
+      {
+        "nom": "message",
+        "ligne": 24,
+        "colonne": 19,
+        "longueur": 7,
+        "declaration": false,
+        "genre": "champ",
+        "type": "texte"
+      }
+    ]
+  },
+  {
+    "nom": "frappe",
+    "source": "fonction carre(x: entier) -> entier\n    retourner x * x\n\nvariable a: entier = carre(3)\nvariable b: entier = carre(\necrire(a, b)",
+    "requetes": [
+      {
+        "requete": {
+          "methode": "analyser"
+        },
+        "resultat": [
+          {
+            "ligne": 1,
+            "colonne": 36,
+            "longueur": 1,
+            "message": "Erreur de syntaxe : ':' attendu pour ouvrir le bloc, mais une fin de ligne trouvé",
+            "gravite": "erreur"
+          }
+        ]
+      },
+      {
+        "requete": {
+          "methode": "signature",
+          "ligne": 1,
+          "colonne": 15
+        },
+        "resultat": null
+      },
+      {
+        "requete": {
+          "methode": "survol",
+          "ligne": 4,
+          "colonne": 22
+        },
+        "resultat": null
+      }
+    ],
+    "enregistrements": []
+  },
+  {
+    "nom": "erreur-type",
+    "source": "variable entier_un: entier = 1\nvariable texte_un: texte = \"un\"\nentier_un = texte_un\necrire(entier_un)",
+    "requetes": [
+      {
+        "requete": {
+          "methode": "analyser"
+        },
+        "resultat": [
+          {
+            "ligne": 3,
+            "colonne": 13,
+            "longueur": 8,
+            "message": "Erreur de type : impossible d'affecter un texte à une cible de type entier",
+            "gravite": "erreur"
+          }
+        ]
+      },
+      {
+        "requete": {
+          "methode": "survol",
+          "ligne": 3,
+          "colonne": 1
+        },
+        "resultat": {
+          "contenu": "```nck\nvariable entier_un: entier\n```",
+          "ligne": 3,
+          "colonne": 1,
+          "longueur": 9
+        }
+      }
+    ],
+    "enregistrements": [
+      {
+        "nom": "entier_un",
+        "ligne": 1,
+        "colonne": 10,
+        "longueur": 9,
+        "declaration": true,
+        "genre": "variable",
+        "type": "entier"
+      },
+      {
+        "nom": "texte_un",
+        "ligne": 2,
+        "colonne": 10,
+        "longueur": 8,
+        "declaration": true,
+        "genre": "variable",
+        "type": "texte"
+      },
+      {
+        "nom": "ecrire",
+        "ligne": 4,
+        "colonne": 1,
+        "longueur": 6,
+        "declaration": false,
+        "genre": "natif",
+        "type": "natif"
+      },
+      {
+        "nom": "entier_un",
+        "ligne": 4,
+        "colonne": 8,
+        "longueur": 9,
+        "declaration": false,
+        "genre": "variable",
+        "type": "entier"
+      }
+    ]
+  },
+  {
+    "nom": "vide",
+    "source": "",
+    "requetes": [
+      {
+        "requete": {
+          "methode": "analyser"
+        },
+        "resultat": []
+      },
+      {
+        "requete": {
+          "methode": "completions",
+          "ligne": 1,
+          "colonne": 1
+        },
+        "resultat": [
+          {
+            "nom": "ecrire",
+            "genre": "Function",
+            "detail": "ecrire(...valeurs) -> rien",
+            "doc": "Affiche les valeurs séparées par un espace, puis un retour à la ligne.",
+            "insertion": "ecrire("
+          },
+          {
+            "nom": "lire",
+            "genre": "Function",
+            "detail": "lire(invite: texte = \"\") -> texte",
+            "doc": "Lit une ligne saisie au clavier (sans le retour à la ligne).",
+            "insertion": "lire("
+          },
+          {
+            "nom": "texte",
+            "genre": "Function",
+            "detail": "texte(valeur: quelconque) -> texte",
+            "doc": "Convertit n'importe quelle valeur en texte.",
+            "insertion": "texte("
+          },
+          {
+            "nom": "entier",
+            "genre": "Function",
+            "detail": "entier(valeur: quelconque) -> entier",
+            "doc": "Convertit en entier (\"42\" → 42, 3.9 → 3, vrai → 1). Erreur si impossible.",
+            "insertion": "entier("
+          },
+          {
+            "nom": "reel",
+            "genre": "Function",
+            "detail": "reel(valeur: quelconque) -> reel",
+            "doc": "Convertit en nombre réel (\"2.5\" ou \"2,5\" → 2.5).",
+            "insertion": "reel("
+          },
+          {
+            "nom": "booleen",
+            "genre": "Function",
+            "detail": "booleen(valeur: quelconque) -> booleen",
+            "doc": "Convertit en booléen (\"vrai\"/\"oui\"/\"1\" → vrai).",
+            "insertion": "booleen("
+          },
+          {
+            "nom": "type_de",
+            "genre": "Function",
+            "detail": "type_de(valeur: quelconque) -> texte",
+            "doc": "Nom du type d'une valeur à l'exécution (\"entier\", \"liste\", nom de classe…).",
+            "insertion": "type_de("
+          },
+          {
+            "nom": "est_un",
+            "genre": "Function",
+            "detail": "est_un(valeur: quelconque, classe) -> booleen",
+            "doc": "Vrai si la valeur est une instance de la classe (ou d'une classe enfant).",
+            "insertion": "est_un("
+          },
+          {
+            "nom": "longueur",
+            "genre": "Function",
+            "detail": "longueur(x: liste | texte | dico) -> entier",
+            "doc": "Nombre d'éléments d'une liste ou d'un dico, ou de caractères d'un texte.",
+            "insertion": "longueur("
+          },
+          {
+            "nom": "intervalle",
+            "genre": "Function",
+            "detail": "intervalle(debut: entier, fin: entier, pas: entier = 1) -> liste<entier>",
+            "doc": "Liste d'entiers de `debut` (inclus) à `fin` (exclu). `intervalle(5)` = [0, 1, 2, 3, 4].",
+            "insertion": "intervalle("
+          },
+          {
+            "nom": "ajouter",
+            "genre": "Function",
+            "detail": "ajouter(l: liste<T>, element: T) -> rien",
+            "doc": "Ajoute un élément à la fin de la liste.",
+            "insertion": "ajouter("
+          },
+          {
+            "nom": "retirer",
+            "genre": "Function",
+            "detail": "retirer(l: liste<T>, index: entier = -1) -> T",
+            "doc": "Retire et retourne l'élément à l'index (le dernier par défaut). Pour un dico : `retirer(d, cle)`.",
+            "insertion": "retirer("
+          },
+          {
+            "nom": "inserer",
+            "genre": "Function",
+            "detail": "inserer(l: liste<T>, index: entier, element: T) -> rien",
+            "doc": "Insère un élément à la position donnée.",
+            "insertion": "inserer("
+          },
+          {
+            "nom": "contient",
+            "genre": "Function",
+            "detail": "contient(c: liste | texte | dico, x) -> booleen",
+            "doc": "Vrai si la liste contient `x`, si le texte contient le sous-texte, ou si le dico a la clé.",
+            "insertion": "contient("
+          },
+          {
+            "nom": "cles",
+            "genre": "Function",
+            "detail": "cles(d: dico<K, V>) -> liste<K>",
+            "doc": "Liste des clés du dictionnaire (dans l'ordre d'insertion).",
+            "insertion": "cles("
+          },
+          {
+            "nom": "valeurs",
+            "genre": "Function",
+            "detail": "valeurs(d: dico<K, V>) -> liste<V>",
+            "doc": "Liste des valeurs du dictionnaire.",
+            "insertion": "valeurs("
+          },
+          {
+            "nom": "obtenir",
+            "genre": "Function",
+            "detail": "obtenir(d: dico<K, V>, cle: K, defaut: V) -> V",
+            "doc": "Valeur associée à la clé, ou `defaut` si la clé est absente. Sans `defaut`, le résultat est un `V?` (peut être nul).",
+            "insertion": "obtenir("
+          },
+          {
+            "nom": "fusionner",
+            "genre": "Function",
+            "detail": "fusionner(a: dico, b: dico) -> dico",
+            "doc": "Nouveau dico contenant les entrées de `a` puis de `b` (qui l'emporte).",
+            "insertion": "fusionner("
+          },
+          {
+            "nom": "position",
+            "genre": "Function",
+            "detail": "position(c: liste | texte, x) -> entier",
+            "doc": "Index de la première occurrence, ou -1 si absent.",
+            "insertion": "position("
+          },
+          {
+            "nom": "appliquer",
+            "genre": "Function",
+            "detail": "appliquer(l: liste<T>, f: fonction<T, R>) -> liste<R>",
+            "doc": "Nouvelle liste obtenue en appliquant `f` à chaque élément : `appliquer(l, fonction(x): x * 2)`.",
+            "insertion": "appliquer("
+          },
+          {
+            "nom": "filtrer",
+            "genre": "Function",
+            "detail": "filtrer(l: liste<T>, f: fonction<T, booleen>) -> liste<T>",
+            "doc": "Éléments pour lesquels `f` retourne vrai.",
+            "insertion": "filtrer("
+          },
+          {
+            "nom": "chaque",
+            "genre": "Function",
+            "detail": "chaque(l: liste<T>, f: fonction<T, rien>) -> rien",
+            "doc": "Appelle `f` sur chaque élément (pour les effets, ex : ecrire).",
+            "insertion": "chaque("
+          },
+          {
+            "nom": "trouver",
+            "genre": "Function",
+            "detail": "trouver(l: liste<T>, f: fonction<T, booleen>) -> T?",
+            "doc": "Premier élément pour lequel `f` retourne vrai, ou nul.",
+            "insertion": "trouver("
+          },
+          {
+            "nom": "tous",
+            "genre": "Function",
+            "detail": "tous(l: liste<T>, f: fonction<T, booleen>) -> booleen",
+            "doc": "Vrai si `f` retourne vrai pour tous les éléments.",
+            "insertion": "tous("
+          },
+          {
+            "nom": "au_moins_un",
+            "genre": "Function",
+            "detail": "au_moins_un(l: liste<T>, f: fonction<T, booleen>) -> booleen",
+            "doc": "Vrai si `f` retourne vrai pour au moins un élément.",
+            "insertion": "au_moins_un("
+          },
+          {
+            "nom": "reduire",
+            "genre": "Function",
+            "detail": "reduire(l: liste<T>, f: fonction<R, T, R>, initial: R) -> R",
+            "doc": "Combine les éléments : `reduire(l, fonction(acc, x): acc + x, 0)`.",
+            "insertion": "reduire("
+          },
+          {
+            "nom": "trier",
+            "genre": "Function",
+            "detail": "trier(l: liste<T>) -> liste<T>",
+            "doc": "Nouvelle liste triée par ordre croissant.",
+            "insertion": "trier("
+          },
+          {
+            "nom": "inverser",
+            "genre": "Function",
+            "detail": "inverser(l: liste<T>) -> liste<T>",
+            "doc": "Nouvelle liste dans l'ordre inverse.",
+            "insertion": "inverser("
+          },
+          {
+            "nom": "copier",
+            "genre": "Function",
+            "detail": "copier(x: liste | dico) -> liste | dico",
+            "doc": "Copie superficielle d'une liste ou d'un dico.",
+            "insertion": "copier("
+          },
+          {
+            "nom": "tranche",
+            "genre": "Function",
+            "detail": "tranche(c: liste | texte, debut: entier, fin: entier = longueur) -> liste | texte",
+            "doc": "Sous-liste ou sous-texte de `debut` (inclus) à `fin` (exclu).",
+            "insertion": "tranche("
+          },
+          {
+            "nom": "somme",
+            "genre": "Function",
+            "detail": "somme(l: liste<entier | reel>) -> entier | reel",
+            "doc": "Somme des nombres de la liste.",
+            "insertion": "somme("
+          },
+          {
+            "nom": "minimum",
+            "genre": "Function",
+            "detail": "minimum(l: liste) | minimum(a, b, ...) -> T",
+            "doc": "Plus petite valeur d'une liste ou des arguments.",
+            "insertion": "minimum("
+          },
+          {
+            "nom": "maximum",
+            "genre": "Function",
+            "detail": "maximum(l: liste) | maximum(a, b, ...) -> T",
+            "doc": "Plus grande valeur d'une liste ou des arguments.",
+            "insertion": "maximum("
+          },
+          {
+            "nom": "majuscule",
+            "genre": "Function",
+            "detail": "majuscule(t: texte) -> texte",
+            "doc": "Texte en majuscules.",
+            "insertion": "majuscule("
+          },
+          {
+            "nom": "minuscule",
+            "genre": "Function",
+            "detail": "minuscule(t: texte) -> texte",
+            "doc": "Texte en minuscules.",
+            "insertion": "minuscule("
+          },
+          {
+            "nom": "nettoyer",
+            "genre": "Function",
+            "detail": "nettoyer(t: texte) -> texte",
+            "doc": "Supprime les espaces au début et à la fin.",
+            "insertion": "nettoyer("
+          },
+          {
+            "nom": "remplacer",
+            "genre": "Function",
+            "detail": "remplacer(t: texte, ancien: texte, nouveau: texte) -> texte",
+            "doc": "Remplace toutes les occurrences de `ancien` par `nouveau`.",
+            "insertion": "remplacer("
+          },
+          {
+            "nom": "decouper",
+            "genre": "Function",
+            "detail": "decouper(t: texte, separateur: texte = espaces) -> liste<texte>",
+            "doc": "Découpe le texte en morceaux. Sans séparateur : sur les espaces.",
+            "insertion": "decouper("
+          },
+          {
+            "nom": "joindre",
+            "genre": "Function",
+            "detail": "joindre(l: liste, separateur: texte = \"\") -> texte",
+            "doc": "Assemble les éléments en un texte, séparés par `separateur`.",
+            "insertion": "joindre("
+          },
+          {
+            "nom": "commence_par",
+            "genre": "Function",
+            "detail": "commence_par(t: texte, prefixe: texte) -> booleen",
+            "doc": "Vrai si le texte commence par `prefixe`.",
+            "insertion": "commence_par("
+          },
+          {
+            "nom": "termine_par",
+            "genre": "Function",
+            "detail": "termine_par(t: texte, suffixe: texte) -> booleen",
+            "doc": "Vrai si le texte se termine par `suffixe`.",
+            "insertion": "termine_par("
+          },
+          {
+            "nom": "caractere",
+            "genre": "Function",
+            "detail": "caractere(code: entier) -> texte",
+            "doc": "Caractère correspondant au code Unicode (65 → \"A\").",
+            "insertion": "caractere("
+          },
+          {
+            "nom": "code",
+            "genre": "Function",
+            "detail": "code(c: texte) -> entier",
+            "doc": "Code Unicode d'un caractère (\"A\" → 65).",
+            "insertion": "code("
+          },
+          {
+            "nom": "absolu",
+            "genre": "Function",
+            "detail": "absolu(x: entier | reel) -> entier | reel",
+            "doc": "Valeur absolue.",
+            "insertion": "absolu("
+          },
+          {
+            "nom": "racine",
+            "genre": "Function",
+            "detail": "racine(x: reel) -> reel",
+            "doc": "Racine carrée (erreur si négatif).",
+            "insertion": "racine("
+          },
+          {
+            "nom": "puissance",
+            "genre": "Function",
+            "detail": "puissance(base: reel, exposant: reel) -> reel",
+            "doc": "`base` élevé à la puissance `exposant` (entier si les deux sont entiers).",
+            "insertion": "puissance("
+          },
+          {
+            "nom": "arrondir",
+            "genre": "Function",
+            "detail": "arrondir(x: reel, decimales: entier = 0) -> entier | reel",
+            "doc": "Arrondit (entier sans décimales, réel sinon).",
+            "insertion": "arrondir("
+          },
+          {
+            "nom": "plancher",
+            "genre": "Function",
+            "detail": "plancher(x: reel) -> entier",
+            "doc": "Plus grand entier ≤ x.",
+            "insertion": "plancher("
+          },
+          {
+            "nom": "plafond",
+            "genre": "Function",
+            "detail": "plafond(x: reel) -> entier",
+            "doc": "Plus petit entier ≥ x.",
+            "insertion": "plafond("
+          },
+          {
+            "nom": "division_entiere",
+            "genre": "Function",
+            "detail": "division_entiere(a: entier, b: entier) -> entier",
+            "doc": "Quotient entier (7, 2 → 3). `/` donne toujours un réel.",
+            "insertion": "division_entiere("
+          },
+          {
+            "nom": "aleatoire",
+            "genre": "Function",
+            "detail": "aleatoire() -> reel | aleatoire(max) | aleatoire(min, max) -> entier",
+            "doc": "Réel dans [0, 1[ sans argument ; entier entre les bornes incluses sinon.",
+            "insertion": "aleatoire()"
+          },
+          {
+            "nom": "horloge",
+            "genre": "Function",
+            "detail": "horloge() -> reel",
+            "doc": "Secondes écoulées (haute précision) : pour chronométrer.",
+            "insertion": "horloge()"
+          },
+          {
+            "nom": "attendre",
+            "genre": "Function",
+            "detail": "attendre(secondes: reel) -> rien",
+            "doc": "Met le programme en pause.",
+            "insertion": "attendre("
+          },
+          {
+            "nom": "quitter",
+            "genre": "Function",
+            "detail": "quitter(code: entier = 0) -> rien",
+            "doc": "Arrête le programme avec le code de sortie donné.",
+            "insertion": "quitter("
+          },
+          {
+            "nom": "verifier",
+            "genre": "Function",
+            "detail": "verifier(condition: booleen, message: texte = \"assertion échouée\") -> rien",
+            "doc": "Lève une erreur (attrapable) si la condition est fausse.",
+            "insertion": "verifier("
+          },
+          {
+            "nom": "lire_fichier",
+            "genre": "Function",
+            "detail": "lire_fichier(chemin: texte) -> texte",
+            "doc": "Contenu complet d'un fichier texte (UTF-8). Erreur attrapable si introuvable.",
+            "insertion": "lire_fichier("
+          },
+          {
+            "nom": "lire_lignes",
+            "genre": "Function",
+            "detail": "lire_lignes(chemin: texte) -> liste<texte>",
+            "doc": "Lignes d'un fichier texte.",
+            "insertion": "lire_lignes("
+          },
+          {
+            "nom": "ecrire_fichier",
+            "genre": "Function",
+            "detail": "ecrire_fichier(chemin: texte, contenu: texte) -> rien",
+            "doc": "Écrit le texte dans le fichier (écrase l'existant).",
+            "insertion": "ecrire_fichier("
+          },
+          {
+            "nom": "ajouter_fichier",
+            "genre": "Function",
+            "detail": "ajouter_fichier(chemin: texte, contenu: texte) -> rien",
+            "doc": "Ajoute le texte à la fin du fichier.",
+            "insertion": "ajouter_fichier("
+          },
+          {
+            "nom": "fichier_existe",
+            "genre": "Function",
+            "detail": "fichier_existe(chemin: texte) -> booleen",
+            "doc": "Vrai si le fichier existe.",
+            "insertion": "fichier_existe("
+          },
+          {
+            "nom": "dossier_existe",
+            "genre": "Function",
+            "detail": "dossier_existe(chemin: texte) -> booleen",
+            "doc": "Vrai si le dossier existe.",
+            "insertion": "dossier_existe("
+          },
+          {
+            "nom": "supprimer_fichier",
+            "genre": "Function",
+            "detail": "supprimer_fichier(chemin: texte) -> rien",
+            "doc": "Supprime un fichier.",
+            "insertion": "supprimer_fichier("
+          },
+          {
+            "nom": "creer_dossier",
+            "genre": "Function",
+            "detail": "creer_dossier(chemin: texte) -> rien",
+            "doc": "Crée le dossier (et ses parents) s'il n'existe pas.",
+            "insertion": "creer_dossier("
+          },
+          {
+            "nom": "lister_dossier",
+            "genre": "Function",
+            "detail": "lister_dossier(chemin: texte = \".\") -> liste<texte>",
+            "doc": "Noms des fichiers et dossiers contenus, triés.",
+            "insertion": "lister_dossier("
+          },
+          {
+            "nom": "joindre_chemin",
+            "genre": "Function",
+            "detail": "joindre_chemin(...morceaux: texte) -> texte",
+            "doc": "Assemble des morceaux de chemin avec le bon séparateur.",
+            "insertion": "joindre_chemin("
+          },
+          {
+            "nom": "vers_json",
+            "genre": "Function",
+            "detail": "vers_json(valeur, joli: booleen = faux) -> texte",
+            "doc": "Convertit listes, dicos, objets (leurs champs), nombres, textes, booléens en JSON.",
+            "insertion": "vers_json("
+          },
+          {
+            "nom": "depuis_json",
+            "genre": "Function",
+            "detail": "depuis_json(t: texte) -> quelconque",
+            "doc": "Analyse un texte JSON (dicos, listes…). Erreur attrapable si invalide.",
+            "insertion": "depuis_json("
+          },
+          {
+            "nom": "maintenant",
+            "genre": "Function",
+            "detail": "maintenant() -> reel",
+            "doc": "Horodatage actuel (secondes depuis le 1er janvier 1970).",
+            "insertion": "maintenant()"
+          },
+          {
+            "nom": "date",
+            "genre": "Function",
+            "detail": "date(horodatage: reel = maintenant()) -> dico<texte, entier>",
+            "doc": "Dico avec annee, mois, jour, heure, minute, seconde, jour_semaine (1 = lundi).",
+            "insertion": "date()"
+          },
+          {
+            "nom": "formater_date",
+            "genre": "Function",
+            "detail": "formater_date(format: texte = \"JJ/MM/AAAA hh:mm:ss\", horodatage: reel = maintenant()) -> texte",
+            "doc": "Date formatée : AAAA, AA, MM, JJ, hh, mm, ss.",
+            "insertion": "formater_date()"
+          },
+          {
+            "nom": "creer_date",
+            "genre": "Function",
+            "detail": "creer_date(annee, mois, jour, heure = 0, minute = 0, seconde = 0) -> reel",
+            "doc": "Horodatage d'une date donnée.",
+            "insertion": "creer_date("
+          },
+          {
+            "nom": "arguments",
+            "genre": "Function",
+            "detail": "arguments() -> liste<texte>",
+            "doc": "Arguments passés après le fichier : `nck prog.nck a b` → [\"a\", \"b\"].",
+            "insertion": "arguments()"
+          },
+          {
+            "nom": "variable_env",
+            "genre": "Function",
+            "detail": "variable_env(nom: texte, defaut: texte = \"\") -> texte",
+            "doc": "Valeur d'une variable d'environnement.",
+            "insertion": "variable_env("
+          },
+          {
+            "nom": "dossier_courant",
+            "genre": "Function",
+            "detail": "dossier_courant() -> texte",
+            "doc": "Dossier de travail actuel.",
+            "insertion": "dossier_courant()"
+          },
+          {
+            "nom": "ecrire_erreur",
+            "genre": "Function",
+            "detail": "ecrire_erreur(...valeurs) -> rien",
+            "doc": "Comme `ecrire`, mais sur la sortie d'erreur.",
+            "insertion": "ecrire_erreur("
+          },
+          {
+            "nom": "formater",
+            "genre": "Function",
+            "detail": "formater(modele: texte, ...valeurs) -> texte",
+            "doc": "Remplace chaque `{}` par la valeur suivante (ou `{0}`, `{1}` par position).",
+            "insertion": "formater("
+          },
+          {
+            "nom": "est_nombre",
+            "genre": "Function",
+            "detail": "est_nombre(t: texte) -> booleen",
+            "doc": "Vrai si le texte représente un nombre (\"3.5\", \"-2\").",
+            "insertion": "est_nombre("
+          },
+          {
+            "nom": "est_entier",
+            "genre": "Function",
+            "detail": "est_entier(t: texte) -> booleen",
+            "doc": "Vrai si le texte représente un entier (\"42\", \"-7\").",
+            "insertion": "est_entier("
+          },
+          {
+            "nom": "remplir_gauche",
+            "genre": "Function",
+            "detail": "remplir_gauche(t: texte, taille: entier, car: texte) -> texte",
+            "doc": "Complète à gauche jusqu'à `taille` caractères (\"7\", 3, \"0\" → \"007\").",
+            "insertion": "remplir_gauche("
+          },
+          {
+            "nom": "remplir_droite",
+            "genre": "Function",
+            "detail": "remplir_droite(t: texte, taille: entier, car: texte) -> texte",
+            "doc": "Complète à droite jusqu'à `taille` caractères.",
+            "insertion": "remplir_droite("
+          },
+          {
+            "nom": "Erreur",
+            "genre": "Class",
+            "detail": "classe Erreur(message: texte)",
+            "doc": "Classe de base des erreurs (champ `message: texte`).",
+            "insertion": "Erreur("
+          },
+          {
+            "nom": "abstraite",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Méthode sans corps que les classes enfants doivent implémenter ; la classe ne peut pas être instanciée.",
+            "insertion": "abstraite"
+          },
+          {
+            "nom": "alors",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Expression conditionnelle : `si condition alors valeur sinon autre`.",
+            "insertion": "alors"
+          },
+          {
+            "nom": "arreter",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Sort immédiatement de la boucle en cours.",
+            "insertion": "arreter"
+          },
+          {
+            "nom": "attraper",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Attrape une erreur : `attraper e:` ou `attraper TypeErreur e:`.",
+            "insertion": "attraper"
+          },
+          {
+            "nom": "cas",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Une branche d'un `selon` ; plusieurs valeurs séparées par des virgules.",
+            "insertion": "cas"
+          },
+          {
+            "nom": "classe",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Déclare une classe : champs typés (`nom: texte = defaut`) et méthodes (`fonction …`).",
+            "insertion": "classe"
+          },
+          {
+            "nom": "comme",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Donne un alias à un module importé.",
+            "insertion": "comme"
+          },
+          {
+            "nom": "constante",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Déclare une constante non modifiable : `constante PI = 3.14`.",
+            "insertion": "constante"
+          },
+          {
+            "nom": "continuer",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Passe directement à l'itération suivante de la boucle.",
+            "insertion": "continuer"
+          },
+          {
+            "nom": "dans",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Sépare la variable et la collection dans une boucle `pour`.",
+            "insertion": "dans"
+          },
+          {
+            "nom": "depuis",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Importe des noms précis : `depuis \"fichier.nck\" importer a, b`.",
+            "insertion": "depuis"
+          },
+          {
+            "nom": "enfin",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Bloc toujours exécuté à la fin d'un `essayer`.",
+            "insertion": "enfin"
+          },
+          {
+            "nom": "enumeration",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Ensemble fermé de valeurs nommées : `enumeration Couleur: ROUGE, VERT fin` puis `Couleur.ROUGE`.",
+            "insertion": "enumeration"
+          },
+          {
+            "nom": "essayer",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Bloc protégé : `essayer: … attraper e: … enfin: … fin`.",
+            "insertion": "essayer"
+          },
+          {
+            "nom": "et",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "ET logique (évaluation paresseuse).",
+            "insertion": "et"
+          },
+          {
+            "nom": "faux",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Booléen faux.",
+            "insertion": "faux"
+          },
+          {
+            "nom": "fin",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Termine un bloc (`si`, `tantque`, `pour`, `fonction`, `classe`, `essayer`, `selon`).",
+            "insertion": "fin"
+          },
+          {
+            "nom": "fonction",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Déclare une fonction : `fonction nom(param: type) -> type_retour:` … `fin`.",
+            "insertion": "fonction"
+          },
+          {
+            "nom": "herite",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Héritage : `classe Enfant herite Parent:`.",
+            "insertion": "herite"
+          },
+          {
+            "nom": "importer",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Importe un module : `importer \"fichier.nck\"` (accès via `fichier.nom`) ou `… comme alias`.",
+            "insertion": "importer"
+          },
+          {
+            "nom": "lever",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Lève une erreur : `lever \"message\"` ou `lever MonErreur(...)`.",
+            "insertion": "lever"
+          },
+          {
+            "nom": "non",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Négation logique.",
+            "insertion": "non"
+          },
+          {
+            "nom": "nul",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Absence de valeur.",
+            "insertion": "nul"
+          },
+          {
+            "nom": "ou",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "OU logique (évaluation paresseuse).",
+            "insertion": "ou"
+          },
+          {
+            "nom": "parent",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Dans une méthode, accès à la classe parente : `parent.methode()`.",
+            "insertion": "parent"
+          },
+          {
+            "nom": "pour",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Boucle sur une liste, un texte, un dico ou un intervalle : `pour x dans liste:` / `pour i, x dans liste:`.",
+            "insertion": "pour"
+          },
+          {
+            "nom": "retourner",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Quitte la fonction en renvoyant une valeur (ou rien).",
+            "insertion": "retourner"
+          },
+          {
+            "nom": "selon",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Choix multiple : `selon (valeur): cas 1: … cas 2, 3: … sinon: … fin`.",
+            "insertion": "selon"
+          },
+          {
+            "nom": "si",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Condition : `si (cond): …` puis `sinon si` / `sinon`, terminé par `fin`.",
+            "insertion": "si"
+          },
+          {
+            "nom": "sinon",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Branche exécutée si la condition du `si` (ou les `cas` du `selon`) ne correspond pas.",
+            "insertion": "sinon"
+          },
+          {
+            "nom": "statique",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Méthode de classe, appelée sans objet : `statique fonction creer()` puis `Classe.creer()`.",
+            "insertion": "statique"
+          },
+          {
+            "nom": "tantque",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Boucle tant que la condition est vraie : `tantque (cond): … fin`.",
+            "insertion": "tantque"
+          },
+          {
+            "nom": "variable",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Déclare une variable : `variable nom: type = valeur` (le type peut être déduit).",
+            "insertion": "variable"
+          },
+          {
+            "nom": "vrai",
+            "genre": "Keyword",
+            "detail": "mot-clé",
+            "doc": "Booléen vrai.",
+            "insertion": "vrai"
+          },
+          {
+            "nom": "soi",
+            "genre": "Variable",
+            "detail": "objet courant",
+            "doc": "L'objet courant dans une méthode (`soi.champ`).",
+            "insertion": "soi"
+          },
+          {
+            "nom": "entier",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Nombre entier (taille illimitée).",
+            "insertion": "entier"
+          },
+          {
+            "nom": "reel",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Nombre à virgule flottante.",
+            "insertion": "reel"
+          },
+          {
+            "nom": "texte",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Chaîne de caractères (UTF-8).",
+            "insertion": "texte"
+          },
+          {
+            "nom": "booleen",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "`vrai` ou `faux`.",
+            "insertion": "booleen"
+          },
+          {
+            "nom": "liste",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Liste d'éléments : `liste<entier>`.",
+            "insertion": "liste"
+          },
+          {
+            "nom": "dico",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Dictionnaire clé → valeur : `dico<texte, entier>`.",
+            "insertion": "dico"
+          },
+          {
+            "nom": "fonction",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Type fonction : `fonction<param1, param2, retour>`. Fonction anonyme : `fonction(x): x * 2`.",
+            "insertion": "fonction"
+          },
+          {
+            "nom": "quelconque",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "N'importe quelle valeur (vérifiée à l'exécution).",
+            "insertion": "quelconque"
+          },
+          {
+            "nom": "rien",
+            "genre": "TypeParameter",
+            "detail": "type",
+            "doc": "Type de retour d'une fonction sans valeur.",
+            "insertion": "rien"
+          }
+        ]
+      },
+      {
+        "requete": {
+          "methode": "survol",
+          "ligne": 1,
+          "colonne": 1
+        },
+        "resultat": null
+      },
+      {
+        "requete": {
+          "methode": "definition",
+          "ligne": 1,
+          "colonne": 1
+        },
+        "resultat": null
+      },
+      {
+        "requete": {
+          "methode": "signature",
+          "ligne": 1,
+          "colonne": 1
+        },
+        "resultat": null
+      }
+    ],
+    "enregistrements": []
+  },
+  {
+    "nom": "import",
+    "source": "importer \"maths",
+    "requetes": [
+      {
+        "requete": {
+          "methode": "analyser"
+        },
+        "resultat": [
+          {
+            "ligne": 1,
+            "colonne": 10,
+            "longueur": 1,
+            "message": "Erreur lexicale : chaîne de caractères non fermée",
+            "gravite": "erreur"
+          }
+        ]
+      },
+      {
+        "requete": {
+          "methode": "completions",
+          "ligne": 1,
+          "colonne": 16
+        },
+        "resultat": []
+      }
+    ],
+    "enregistrements": []
+  }
+]

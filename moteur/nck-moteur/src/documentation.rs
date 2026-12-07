@@ -193,13 +193,13 @@ mod tests_documentation {
     /// caractère** : l'éditeur les affiche tels quels.
     fn reference() -> Json {
         let chemin = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("target")
-            .join("corpus-doc")
+            .join("tests")
+            .join("ors")
+            .join("doc")
             .join("reference.json");
         let brut = std::fs::read_to_string(&chemin).unwrap_or_else(|e| {
             panic!(
-                "corpus doc absent ({} : {e}) : lancer `python3 outils/parity_doc.py`",
+                "corpus doc absent ({} : {e}) : or figé manquant : relancer `python3 outils/figer_ors.py`",
                 chemin.display()
             )
         });

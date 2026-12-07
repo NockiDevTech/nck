@@ -1102,13 +1102,13 @@ mod tests_analyse {
 
     fn corpus() -> Json {
         let chemin = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("target")
-            .join("corpus-analyse")
+            .join("tests")
+            .join("ors")
+            .join("analyse")
             .join("reference.json");
         let brut = std::fs::read_to_string(&chemin).unwrap_or_else(|e| {
             panic!(
-                "corpus analyse absent ({} : {e}) : lancer `python3 outils/parity_analyse.py`",
+                "corpus analyse absent ({} : {e}) : or figé manquant : relancer `python3 outils/figer_ors.py`",
                 chemin.display()
             )
         });

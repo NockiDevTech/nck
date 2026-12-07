@@ -2934,12 +2934,15 @@ mod tests_manifeste {
 mod tests_zip {
     use super::*;
 
-    /// Le dossier d'un corpus, sous `moteur/target/` — `CARGO_MANIFEST_DIR`
-    /// désigne `moteur/nck-moteur`, d'où le cran au-dessus.
+    /// Le dossier d'un corpus figé — `moteur/nck-moteur/tests/ors/`.
+    ///
+    /// Ces ors sont **versionnés** (paquet P8) : `cargo test` les lit sans
+    /// Python, alors qu'avant ils étaient régénérés dans `moteur/target/` par
+    /// `outils/parity_paquets.py` — donc perdus à chaque nettoyage.
     fn corpus(nom: &str) -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("target")
+            .join("tests")
+            .join("ors")
             .join(nom)
     }
 
@@ -2965,7 +2968,7 @@ mod tests_zip {
         let archives = lire_corpus(nom);
         assert!(
             !archives.is_empty(),
-            "corpus {nom} absent ou vide : lancer `python3 outils/parity_paquets.py`"
+            "corpus {nom} absent ou vide : relancer `python3 outils/figer_ors.py`"
         );
         archives
     }
@@ -2973,7 +2976,7 @@ mod tests_zip {
     /// Trois méthodes de compression et des tailles qui déplacent les blocs.
     #[test]
     fn lit_les_archives_de_python() {
-        for (nom, contenu) in exiger("corpus-archives") {
+        for (nom, contenu) in exiger("archives") {
             let archive = Archive::ouvrir(contenu).unwrap_or_else(|e| panic!("{nom} : {e}"));
             for entree in &archive.entrees {
                 let octets = archive
@@ -2986,7 +2989,7 @@ mod tests_zip {
 
     #[test]
     fn contenu_identique_au_source() {
-        let contenu = std::fs::read(corpus("corpus-archives").join("petit-deflate.zip"))
+        let contenu = std::fs::read(corpus("archives").join("petit-deflate.zip"))
             .expect("archive de test");
         let archive = Archive::ouvrir(contenu).expect("archive valide");
         assert_eq!(archive.entrees.len(), 1);
@@ -2998,7 +3001,7 @@ mod tests_zip {
 
     #[test]
     fn dossier_reconnu() {
-        let contenu = std::fs::read(corpus("corpus-archives").join("dossier-deflate.zip"))
+        let contenu = std::fs::read(corpus("archives").join("dossier-deflate.zip"))
             .expect("archive de test");
         let archive = Archive::ouvrir(contenu).expect("archive valide");
         let noms: Vec<&str> = archive.entrees.iter().map(|e| e.nom.as_str()).collect();
@@ -3037,7 +3040,7 @@ mod tests_zip {
     /// temporaires (`<TMP>`) diffèrent par nature.
     #[test]
     fn extraire_refuse_ce_que_python_refuse() {
-        let dossier = corpus("corpus-archives-piegees");
+        let dossier = corpus("archives-piegees");
         let cas: &[(&str, Option<&str>)] = &[
             ("absolu.zip", Some("chemin de paquet interdit : '/abs.nck'")),
             ("antislash.zip", Some("chemin de paquet interdit : 'a\\\\b.nck'")),
@@ -3053,7 +3056,7 @@ mod tests_zip {
             ("symlink.zip", Some("liens et fichiers spéciaux interdits dans un paquet")),
             ("valide.zip", None),
         ];
-        assert!(dossier.is_dir(), "corpus absent : lancer `python3 outils/parity_paquets.py`");
+        assert!(dossier.is_dir(), "corpus absent : relancer `python3 outils/figer_ors.py`");
         for (nom, attendu) in cas {
             let chemin = dossier.join(nom);
             let contenu = std::fs::read(&chemin).unwrap_or_else(|e| panic!("{} : {e}", chemin.display()));
