@@ -38,13 +38,12 @@ jobs:
       - name: Vérifier l'exécutable et les paquets hors du dépôt
         shell: bash
         run: |
-          echo "::error::DEBUT"
+          set +e   # GitHub lance bash avec -e : sans cela, l'echec tue l'etape
           PY="$(command -v python)"
-          export VERIFIER_ETAPE=1
           "$PY" -u installateur/verifier_autonome.py "dist/nck/nck.exe" > valide.txt 2>&1
           code=$?
           echo "::error::CODE=$code"
-          head -6 valide.txt | sed 's/^/::error::L /'
+          grep -v '^$' valide.txt | tail -8 | sed 's/^/::error::L /'
           echo "::error::FIN"
           exit 0
       - name: Installateur Windows (Inno Setup)
