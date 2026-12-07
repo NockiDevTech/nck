@@ -45,7 +45,10 @@ jobs:
           python installateur/verifier_autonome.py "dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}" 2>&1 | tee valide.txt
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
-            while IFS= read -r ligne; do echo "::error::${ligne}"; done < valide.txt
+            # Les journaux d'Actions sont inaccessibles depuis l'extérieur : la
+            # raison de l'échec est publiée dans le **résumé du job**, lui
+            # lisible par l'API.
+            { echo '### Validation de la distribution'; echo; echo '```'; tail -40 valide.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
           exit "$code"
       - name: Installateur Windows (Inno Setup)
