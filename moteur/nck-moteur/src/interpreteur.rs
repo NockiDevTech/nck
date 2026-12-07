@@ -335,7 +335,13 @@ fn base_env() -> Rc<RefCell<Env>> {
     let env = Env::racine();
     {
         let mut courant = env.borrow_mut();
-        for nom in crate::verificateur::noms_natifs() {
+        // Les 80 natives du portage Python, puis celles ajoutées après
+        // (base de données) : les deux jeux sont liés au même dispatch.
+        let ajoutees = crate::natifs_sqlite::NOMS_NATIFS_SQLITE;
+        for nom in crate::verificateur::noms_natifs()
+            .into_iter()
+            .chain(ajoutees.iter().copied())
+        {
             courant.vars.insert(
                 nom.to_string(),
                 Valeur::Fonction(Rc::new(FonctionNck {

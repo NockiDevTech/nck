@@ -1776,7 +1776,11 @@ impl Verificateur {
         };
         // `for nom in NATIFS: symboles[nom] = Symbole(Type("natif"), constante=True, genre="natif")`
         let racine = v.portee.first_mut().expect("la racine est poussée ci-dessus");
-        for nom in noms_natifs() {
+        // Les 80 natives du portage, puis celles ajoutées après (base de
+        // données) : toutes doivent être dans la portée, sinon le programme
+        // est refusé avant même d'atteindre le dispatch.
+        let ajoutees = crate::natifs_sqlite::NOMS_NATIFS_SQLITE;
+        for nom in noms_natifs().into_iter().chain(ajoutees.iter().copied()) {
             let mut sym = Symbole::nouveau(type_natif());
             sym.constante = true;
             sym.genre = "natif".to_string();
