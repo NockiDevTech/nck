@@ -1038,6 +1038,42 @@ fn attendu_reduire(index: usize, types: &[Type]) -> Option<Type> {
     }
     None
 }
+/// `base_executer(identifiant, sql, parametres = [])` et
+/// `base_lire(identifiant, sql, parametres = [])` : le troisième argument est
+/// **optionnel** (le module NCK le fournit toujours, mais un programme peut
+/// omettre la liste quand il n'y a aucun paramètre à lier).
+fn v_base_executer(types: &[Type], erreur: &dyn Fn(String) -> ErreurNck) -> Result<Type, ErreurNck> {
+    arite("base_executer", types, 2, Some(3), erreur)?;
+    exiger("base_executer", &types[0], &AttenduNatif::un(entier().clone()), 1, erreur)?;
+    exiger("base_executer", &types[1], &AttenduNatif::un(texte().clone()), 2, erreur)?;
+    if let Some(t) = types.get(2) {
+        exiger(
+            "base_executer",
+            t,
+            &AttenduNatif::un(liste_de(quelconque())),
+            3,
+            erreur,
+        )?;
+    }
+    Ok(entier().clone())
+}
+
+fn v_base_lire(types: &[Type], erreur: &dyn Fn(String) -> ErreurNck) -> Result<Type, ErreurNck> {
+    arite("base_lire", types, 2, Some(3), erreur)?;
+    exiger("base_lire", &types[0], &AttenduNatif::un(entier().clone()), 1, erreur)?;
+    exiger("base_lire", &types[1], &AttenduNatif::un(texte().clone()), 2, erreur)?;
+    if let Some(t) = types.get(2) {
+        exiger(
+            "base_lire",
+            t,
+            &AttenduNatif::un(liste_de(quelconque())),
+            3,
+            erreur,
+        )?;
+    }
+    Ok(liste_de(&dico_de(texte(), quelconque())))
+}
+
 
 /// `NATIFS` (natifs.py) — table complète des 80 natives, **vérification
 /// uniquement**. Ordre d'insertion Python conservé par clé (BTreeMap :
@@ -1152,30 +1188,8 @@ pub fn natifs() -> &'static BTreeMap<&'static str, Natif> {
             "base_fermer",
             Natif::simple("base_fermer", vec![a(entier().clone())], rien().clone()),
         );
-        m.insert(
-            "base_executer",
-            Natif::simple(
-                "base_executer",
-                vec![
-                    a(entier().clone()),
-                    a(texte().clone()),
-                    a(liste_de(quelconque())),
-                ],
-                entier().clone(),
-            ),
-        );
-        m.insert(
-            "base_lire",
-            Natif::simple(
-                "base_lire",
-                vec![
-                    a(entier().clone()),
-                    a(texte().clone()),
-                    a(liste_de(quelconque())),
-                ],
-                liste_de(&dico_de(texte(), quelconque())),
-            ),
-        );
+        m.insert("base_executer", Natif::custom("base_executer", v_base_executer));
+        m.insert("base_lire", Natif::custom("base_lire", v_base_lire));
         m.insert(
             "base_derniere_erreur",
             Natif::simple("base_derniere_erreur", vec![], texte().clone()),
