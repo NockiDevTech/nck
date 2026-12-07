@@ -35,8 +35,19 @@ jobs:
         run: cargo test --manifest-path moteur/Cargo.toml
       - name: Construire l'exécutable
         run: python installateur/construire.py
+      # `verifier_autonome.py` écrit la raison de son échec sur **stderr** et
+      # sort en code 1 ; sans `tee`, GitHub ne montre que ce code. On affiche
+      # donc la sortie dans une annotation, seule lisible depuis l'extérieur
+      # des journaux d'Actions.
       - name: Vérifier l'exécutable et les paquets hors du dépôt
-        run: python installateur/verifier_autonome.py dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}
+        shell: bash
+        run: |
+          python installateur/verifier_autonome.py "dist/nck/nck${{ runner.os == 'Windows' && '.exe' || '' }}" 2>&1 | tee valide.txt
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            while IFS= read -r ligne; do echo "::error::${ligne}"; done < valide.txt
+          fi
+          exit "$code"
       - name: Installateur Windows (Inno Setup)
         if: runner.os == 'Windows'
         shell: pwsh
