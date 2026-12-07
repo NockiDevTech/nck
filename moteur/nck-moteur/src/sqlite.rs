@@ -191,10 +191,12 @@ impl Bibliotheque {
             ),
             changes: symbole!(handle, "sqlite3_changes", Fn_changes),
             last_insert_rowid: symbole!(
-            handle,
-            "sqlite3_last_insert_rowid",
-            Fn_last_insert_rowid
+                handle,
+                "sqlite3_last_insert_rowid",
+                Fn_last_insert_rowid
             ),
+            // Optionnel : absence tolérée (voir le commentaire du champ).
+            free: symbole_optionnel(handle, "sqlite3_free", Fn_free),
         };
         Ok(bibliotheque)
     }
