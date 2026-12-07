@@ -1084,9 +1084,11 @@ pub fn telecharger(adresse: &Adresse, limite: usize) -> Result<Vec<u8>, ErreurPa
             // Python enveloppe l'`OSError` d'`urlopen` : `<urlopen error …>`.
             let contenu = std::fs::read(chemin).map_err(|erreur| {
                 ErreurPaquet::nouveau(format!(
-                    "téléchargement impossible : {} : <urlopen error {}>",
+                    "téléchargement impossible : {} : <urlopen error {}> [chemin={:?} brut={:?}]",
                     adresse.texte(),
-                    message_os(&erreur, Path::new(chemin))
+                    message_os(&erreur, Path::new(chemin)),
+                    chemin,
+                    std::env::var("NCK_INDEX").unwrap_or_default()
                 ))
             })?;
             if contenu.len() > limite {
