@@ -52,12 +52,20 @@ fn dossier_temporaire(nom: &str) -> std::path::PathBuf {
     base
 }
 
-/// Vrai si SQLite est chargerable sur cette machine.
+/// Vrai si SQLite est chargeable sur cette machine.
+///
+/// La sonde n'est lancée **qu'une fois** par processus : les tests tournent en
+/// parallèle et partageraient sinon le même dossier temporaire, dont la
+/// suppression par l'un ferait échouer le `current_dir` de l'autre.
 fn sqlite_disponible() -> bool {
-    let dossier = dossier_temporaire("dispo");
-    let (stdout, _, code) = executer("ecrire(base_version())\n", &dossier);
-    let _ = std::fs::remove_dir_all(&dossier);
-    code == 0 && !stdout.trim().is_empty()
+    use std::sync::OnceLock;
+    static DISPONIBLE: OnceLock<bool> = OnceLock::new();
+    *DISPONIBLE.get_or_init(|| {
+        let dossier = dossier_temporaire("dispo");
+        let (stdout, _, code) = executer("ecrire(base_version())\n", &dossier);
+        let _ = std::fs::remove_dir_all(&dossier);
+        code == 0 && !stdout.trim().is_empty()
+    })
 }
 
 /// Sur les plateformes où SQLite est garanti, un échec de chargement est une
