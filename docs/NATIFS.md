@@ -131,3 +131,47 @@ Cette page est générée depuis `nck/documentation.py` (la même source que le 
 | `variable_env(nom: texte, defaut: texte = "") -> texte` | Valeur d'une variable d'environnement. |
 | `quitter(code: entier = 0) -> rien` | Arrête le programme avec le code de sortie donné. |
 | `verifier(condition: booleen, message: texte = "assertion échouée") -> rien` | Lève une erreur (attrapable) si la condition est fausse. |
+
+## Base de données (SQLite)
+
+SQLite n'est **pas** une dépendance du moteur : la bibliothèque système est
+chargée dynamiquement au premier usage (`libsqlite3.so.0` sous Linux,
+`libsqlite3.dylib` sous macOS, `winsqlite3.dll` — fournie par Windows 10+ — ou
+`sqlite3.dll` sous Windows). Si aucune n'est trouvée, ces fonctions lèvent une
+erreur **attrapable**, jamais un plantage.
+
+Pour un usage quotidien, préférez le paquet `base-donnees`, qui enveloppe ces
+natives dans une classe `BaseDonnees` (transactions, insertion par dictionnaire,
+comptage, introspection).
+
+| Fonction | Description |
+|---|---|
+| `base_ouvrir(chemin: texte) -> entier` | Ouvre (ou crée) une base ; rend un identifiant de connexion. `":memory:"` pour une base en mémoire. |
+| `base_fermer(identifiant: entier) -> rien` | Ferme la connexion. Erreur attrapable si l'identifiant est inconnu. |
+| `base_executer(identifiant: entier, sql: texte, parametres: liste<quelconque> = []) -> entier` | Exécute une instruction sans résultat attendu ; rend le nombre de lignes modifiées. |
+| `base_lire(identifiant: entier, sql: texte, parametres: liste<quelconque> = []) -> liste<dico<texte, quelconque>>` | Exécute une requête et rend toutes les lignes, chaque ligne étant un dictionnaire colonne → valeur. |
+| `base_derniere_erreur() -> texte` | Dernier message d'erreur SQLite, pour le diagnostic. |
+| `base_dernier_identifiant(identifiant: entier) -> entier` | `rowid` de la dernière insertion sur cette connexion. |
+| `base_version() -> texte` | Version de SQLite chargée ; sert aussi à tester la disponibilité. |
+
+```nck
+variable b = base_ouvrir(":memory:")
+base_executer(b, "CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, solde REAL)")
+base_executer(b, "INSERT INTO clients (nom, solde) VALUES (?1, ?2)", ["Awa", 1250.5])
+
+variable lignes = base_lire(b, "SELECT nom, solde FROM clients WHERE solde > ?1", [1000])
+pour client dans lignes:
+    ecrire(client["nom"], client["solde"])
+fin
+base_fermer(b)
+```
+
+!!! warning "Les valeurs se lient, pas les noms"
+    Toute valeur passe par `sqlite3_bind_*` : le SQL n'est jamais concaténé avec
+    des données, donc `["x'); DROP TABLE clients; --"]` reste un texte inoffensif.
+    En revanche, un **nom de table** construit à partir d'une saisie reste une
+    injection : SQLite ne lie pas les identifiants. Validez-le si besoin.
+
+Types rendus : `INTEGER` → `entier`, `FLOAT` → `reel`, `TEXT` → `texte`,
+`NULL` → `nul`. Un `BLOB` ressort sous la forme `"<blob N octets>"` : NCK n'a pas
+de type binaire.

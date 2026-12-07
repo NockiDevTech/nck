@@ -14,7 +14,7 @@
 - Tests d'intégration sur un faux backend Tkinter, documentation `docs/GUI.md` et exemple `exemples/gui/bonjour_gui.nck`.
 - Les poignées restent `quelconque` et les propriétés typées des widgets sont à venir ; la v0.14 n'est pas terminée. La v0.13.0 reste la version du moteur.
 
-## 0.13.0 — gestionnaire de paquets (non publiée)
+## 0.13.0 — gestionnaire de paquets, paquet `decimal`, natives SQLite
 - Correctif Windows : contrôle des noms bruts des entrées ZIP avant la normalisation des antislashs et la troncature des NUL par Python ; fixtures de sécurité identiques sur toutes les plateformes.
 - Documentation : construction sur les branches de travail, publication GitHub Pages uniquement depuis `main` ; concurrence isolée par branche pour ne pas interrompre un déploiement de production.
 - Plateformes : releases officielles Linux x64/arm64 et Windows x64 (+ Setup) ; macOS reporté et retiré des matrices de release/tests. L'installateur shell signale explicitement ce report sur macOS, avant tout téléchargement ou modification.
@@ -28,6 +28,22 @@
 - Construction : diagnostic préalable de PyInstaller/libpython sans supprimer les anciens artefacts en cas de prérequis manquant ; validation fonctionnelle des paquets dans chaque binaire de la matrice de release, hors du dépôt et sans Python dans le PATH.
 - Guide `docs/PAQUETS.md`, bibliothèque d’exemple `exemples/paquets/maths-plus` et tests de régression.
 - Reste à déployer : le registre public `NockiProgramTECH/nck-paquets`. Les index personnalisés sont utilisables dès maintenant.
+
+### Paquet `decimal` — arithmétique exacte pour l'argent
+- `exemples/paquets/decimal/` : montants stockés en `(unites, echelle)`, arrondi bancaire, `repartir` à somme exacte, `formater("FCFA")`. Pur NCK, sans dépendance.
+- Analyse des montants français (`"1 250,50"`, `"12,5 €"`, `"1.234.567"`), séparateurs de milliers, espaces fines et insécables.
+- 113 assertions dans `tests.nck`, exécutées en CI sur Linux et Windows ; `demo.nck` facture une commande en FCFA.
+- Corrections issues de la CI : `inferieur` (multiplication d'échelle) et `egal` (facteurs croisés) ; 9 assertions de comparaison croisée.
+
+### Natives SQLite (`base_*`)
+- Accès SQLite **sans aucune dépendance** : la bibliothèque est chargée dynamiquement au premier usage (`dlopen`/`dlsym` sur Unix, `LoadLibraryA`/`GetProcAddress` sous Windows). Ni crate, ni en-tête C, ni `-lsqlite3` à la compilation.
+- Sept natives : `base_ouvrir`, `base_fermer`, `base_executer`, `base_lire`, `base_derniere_erreur`, `base_dernier_identifiant`, `base_version`.
+- **Paramètres toujours liés** (`sqlite3_bind_*` avec `SQLITE_TRANSIENT`) : le SQL n'est jamais concaténé avec des données, l'injection est impossible par construction.
+- Bibliothèques cherchées : `libsqlite3.so.0`/`.so` (Linux), `libsqlite3.dylib` (macOS), `winsqlite3.dll` (fournie par Windows 10+) puis `sqlite3.dll` (Windows). Absence = erreur NCK attrapable, jamais un plantage.
+- Types SQLite → NCK : `INTEGER` → `entier`, `FLOAT` → `reel`, `TEXT` → `texte`, `NULL` → `nul`, `BLOB` → `"<blob N octets>"` (aucun type binaire en NCK).
+- **La parité des 80 natives historiques est préservée** : `NOMS_NATIFS` reste figé à 80, `reference.json` est inchangé ; les ajouts vivent dans `NOMS_NATIFS_SQLITE`.
+- Paquet `exemples/paquets/base-donnees/` : classe `BaseDonnees` (ouvrir, memoire, executer, lire, lire_une, compter, inserer, modifier, supprimer, transaction, tables, colonnes) et 47 tests NCK.
+- `tests/base_de_donnees.rs` exécute le binaire réel : chargement, cycle complet, injection neutralisée, erreurs attrapables, arité, paquet entier.
 
 ## 0.12.0 — installation sans Python
 - Site de documentation complet (MkDocs Material, `mkdocs.yml`, `docs/`) publié sur GitHub Pages par `docs.yml` : tutoriel, guide du langage en 15 chapitres, référence, outils, exemples, FAQ ; coloration NCK (`outils/pygments_nck`) ; tous les extraits sont vérifiés et exécutés par `outils/verifier_doc.py`.
