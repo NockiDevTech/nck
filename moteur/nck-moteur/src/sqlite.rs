@@ -341,7 +341,7 @@ unsafe impl Send for Base {}
 impl Base {
     pub fn ouvrir(chemin: &str) -> Result<Base, String> {
         let bibliotheque = bibliotheque()?;
-        let c_chemin = CString::new(chemin.as_str()).map_err(|_| "chemin contient un octet nul".to_string())?;
+        let c_chemin = CString::new(chemin).map_err(|_| "chemin contient un octet nul".to_string())?;
         let mut pointeur: *mut c_void = std::ptr::null_mut();
         let code = unsafe {
             (bibliotheque.open_v2)(
@@ -388,7 +388,7 @@ impl Base {
     /// paramètres, `BEGIN`/`COMMIT`).
     pub fn executer(&self, sql: &str) -> Result<(), String> {
         let bibliotheque = bibliotheque()?;
-        let c_sql = CString::new(sql.as_str()).map_err(|_| "requête contient un octet nul".to_string())?;
+        let c_sql = CString::new(sql).map_err(|_| "requête contient un octet nul".to_string())?;
         let mut erreur: *mut c_char = std::ptr::null_mut();
         let code = unsafe {
             (bibliotheque.exec)(
@@ -446,7 +446,7 @@ impl Base {
 
     pub fn preparer(&self, sql: &str) -> Result<Requete<'_>, String> {
         let bibliotheque = bibliotheque()?;
-        let c_sql = CString::new(sql.as_str()).map_err(|_| "requête contient un octet nul".to_string())?;
+        let c_sql = CString::new(sql).map_err(|_| "requête contient un octet nul".to_string())?;
         let mut pointeur: *mut c_void = std::ptr::null_mut();
         let code = unsafe {
             (bibliotheque.prepare_v2)(
@@ -512,7 +512,7 @@ pub enum Cellule {
 impl Requete<'_> {
     pub fn nombre_parametres(&self) -> usize {
         match bibliotheque() {
-            Ok(b) => unsafe { (b.bind_parameter_count)(self.pointeur) } as usize,
+            Ok(b) => (unsafe { (b.bind_parameter_count)(self.pointeur) }) as usize,
             Err(_) => 0,
         }
     }
@@ -643,7 +643,7 @@ fn liberer_message(bibliotheque: &Bibliotheque, pointeur: *mut c_char) {
         return;
     }
     if let Some(free) = bibliotheque.free {
-        unsafe { free(pointeur) };
+        unsafe { free(pointeur as *mut c_void) };
     }
 }
 
