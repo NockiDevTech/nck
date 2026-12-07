@@ -81,13 +81,10 @@ def verifier(commande: list[str], distribution: Path, autonome: bool = True) -> 
                     f"{resultat.stdout}{resultat.stderr}")
             return resultat
 
-        print('ETAPE --version', flush=True)
         lancer('--version', sortie='nck ')
-        print('ETAPE info', flush=True)
         info = lancer('info')
         if autonome and 'Autonome (sans Python installé) : oui' not in info.stdout:
             raise ErreurValidation('le programme testé ne se déclare pas autonome')
-        print('ETAPE init', flush=True)
         lancer('init', '--nom', 'essai-autonome')
         # Une dépendance transitive vérifie aussi la résolution dans le binaire.
         lib = racine / 'lib-haut'
@@ -99,9 +96,7 @@ def verifier(commande: list[str], distribution: Path, autonome: bool = True) -> 
         (lib / 'module.nck').write_text(
             'depuis "maths-plus" importer carre, cube\n'
             'fonction resultat() -> entier: retourner carre(5) + cube(3)\n', encoding='utf-8')
-        print('ETAPE preparer-lib', flush=True)
         preparer(commande, env, lib, registre)
-        print('ETAPE installer', flush=True)
         lancer('installer', 'calculs')
         lancer('paquets', sortie='maths-plus@1.0.0 (transitive)')
         programme = projet / 'module.nck'

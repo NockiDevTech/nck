@@ -962,6 +962,22 @@ fn chemin_de_file(url: &str) -> String {
             None => "/".to_string(),
         }
     };
+    // **Windows** : `file:///C:/projet/index.json` désigne `C:/projet/...`, pas
+    // `/C:/projet/...` — un chemin absolu POSIX qui n'existe pas sur ce système.
+    // Le lecteur voyait alors « file:/// » et signalait la racine comme
+    // introuvable. On reconnaît la lettre de lecteur (`/C:/` ou `/C|/`) pour
+    // rendre la forme native.
+    #[cfg(windows)]
+    {
+        let octets = chemin.as_bytes();
+        if octets.len() >= 3 && octets[0] == b'/' && octets[1].is_ascii_alphabetic() && (octets[2] == b':' || octets[2] == b'|') {
+            let mut natif = String::with_capacity(chemin.len() - 1);
+            natif.push(octets[1] as char);
+            natif.push(':');
+            natif.push_str(&chemin[3..]);
+            return decoder_pourcent(&natif);
+        }
+    }
     decoder_pourcent(&chemin)
 }
 
