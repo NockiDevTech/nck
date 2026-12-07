@@ -19,6 +19,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      # Diagnostic temporaire : l'état du checkout avant les tests (le dossier
+      # `exemples/` n'a pas le même contenu sur le runner qu'en local).
+      - name: État du checkout
+        shell: bash
+        run: |
+          pwd
+          echo "--- racine ---"
+          ls -la | head -20
+          echo "--- exemples ---"
+          ls -la exemples/ | head -25
+          echo "--- git ---"
+          git status --short | head -20
+          git ls-files exemples/ | wc -l
+          git log --oneline -1
       - name: Tests du moteur
         shell: bash
         run: cargo test --manifest-path moteur/Cargo.toml 2>&1 | tee sortie-tests.txt; exit ${PIPESTATUS[0]}
