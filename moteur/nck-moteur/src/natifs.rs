@@ -1295,13 +1295,28 @@ mod tests {
 
     #[test]
     fn la_table_couvre_les_natifs_du_verificateur() {
-        let attendus: Vec<&str> = crate::verificateur::natifs().keys().copied().collect();
-        let mut attendus = attendus;
+        // Les 80 natives du portage Python. `verificateur::natifs()` en
+        // contient davantage depuis l'ajout des natives SQLite, qui sont
+        // volontairement **hors** de cette table : la parité avec le moteur
+        // de référence reste donc vérifiable telle quelle.
+        let ajouts = crate::natifs_sqlite::NOMS_NATIFS_SQLITE;
+        let mut attendus: Vec<&str> = crate::verificateur::natifs()
+            .keys()
+            .copied()
+            .filter(|nom| !ajouts.contains(nom))
+            .collect();
         attendus.sort();
         let mut fournis = NOMS_NATIFS.to_vec();
         fournis.sort();
         assert_eq!(fournis, attendus, "la table des natives a changé");
         assert_eq!(NOMS_NATIFS.len(), 80);
+        // Et les ajouts sont bien tous présents dans le vérificateur.
+        for nom in ajouts {
+            assert!(
+                crate::verificateur::natifs().contains_key(nom),
+                "native ajoutée non déclarée dans le vérificateur : {nom}"
+            );
+        }
     }
 
     #[test]
@@ -3590,6 +3605,16 @@ pub fn appeler_native(
         "quitter" => n_quitter(ex, ctx, args),
         "verifier" => n_verifier(ex, ctx, args),
         "lire_fichier" => n_lire_fichier(ex, ctx, args),
+        // -- base de données (ajout post-portage, hors table figée) ---------
+        "base_ouvrir" => crate::natifs_sqlite::base_ouvrir(ex, ctx, args),
+        "base_fermer" => crate::natifs_sqlite::base_fermer(ex, ctx, args),
+        "base_executer" => crate::natifs_sqlite::base_executer(ex, ctx, args),
+        "base_lire" => crate::natifs_sqlite::base_lire(ex, ctx, args),
+        "base_derniere_erreur" => crate::natifs_sqlite::base_derniere_erreur(ex, ctx, args),
+        "base_dernier_identifiant" => {
+            crate::natifs_sqlite::base_dernier_identifiant(ex, ctx, args)
+        }
+        "base_version" => crate::natifs_sqlite::base_version(ex, ctx, args),
         "lire_lignes" => n_lire_lignes(ex, ctx, args),
         "ecrire_fichier" => n_ecrire_fichier(ex, ctx, args),
         "ajouter_fichier" => n_ajouter_fichier(ex, ctx, args),

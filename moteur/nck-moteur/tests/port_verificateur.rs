@@ -552,10 +552,28 @@ fn methodes_par_type_parity() {
     );
 }
 
-/// Le nombre de natifs doit rester celui de `nck/natifs.py :: NATIFS`.
+/// Les natifs du portage Python doivent rester ceux de `nck/natifs.py :: NATIFS`.
+///
+/// La table contient désormais des natives **ajoutées après le portage**
+/// (base de données, `natifs_sqlite::NOMS_NATIFS_SQLITE`) : la parité se
+/// vérifie donc sur le complément, et l'ajout est contrôlé séparément.
 #[test]
 fn nombre_de_natifs() {
-    assert_eq!(natifs().len(), 80, "NATIFS a changé côté Python — mettre à jour ce test");
+    let ajouts = nck_moteur::natifs_sqlite::NOMS_NATIFS_SQLITE;
+    let heritage = natifs()
+        .keys()
+        .filter(|nom| !ajouts.contains(*nom))
+        .count();
+    assert_eq!(
+        heritage, 80,
+        "NATIFS du portage Python a changé — mettre à jour ce test"
+    );
+    for nom in ajouts {
+        assert!(
+            natifs().contains_key(nom),
+            "native ajoutée non déclarée : {nom}"
+        );
+    }
     for nom in ["ecrire", "lire", "longueur", "majuscule", "trier", "somme", "intervalle", "texte"]
     {
         assert!(natifs().contains_key(nom), "natif manquant : {nom}");

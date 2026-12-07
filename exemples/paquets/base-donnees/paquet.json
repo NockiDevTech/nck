@@ -1,0 +1,7 @@
+{
+  "nom": "base-donnees",
+  "version": "1.0.0",
+  "description": "Accès SQLite depuis NCK : base ouverte, requêtes préparées, résultats typés, transactions. Repose sur les natives base_* du moteur.",
+  "point_entree": "module.nck",
+  "dependances": {}
+}

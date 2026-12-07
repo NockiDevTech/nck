@@ -40,10 +40,12 @@ pub mod interpreteur;
 pub mod lexeur;
 pub mod modules;
 pub mod natifs;
+pub mod natifs_sqlite;
 pub mod paquets;
 pub mod parseur;
 pub mod pile;
 pub mod serveur;
+pub mod sqlite;
 pub mod types_nck;
 pub mod verificateur;
 

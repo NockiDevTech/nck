@@ -1,0 +1,55 @@
+// Démonstration du paquet `decimal` : une facture en FCFA de bout en bout.
+//
+//     nck demo.nck
+//
+// Aucun flottant n'intervient : tous les montants sont exacts au centime.
+
+depuis "module.nck" importer Decimal
+
+fonction ligne(libelle: texte, montant: Decimal):
+    ecrire(f"  {remplir_droite(libelle, 26, '.')} {remplir_gauche(montant.formater('FCFA'), 16, ' ')}")
+fin
+
+ecrire("FACTURE N° 2026-0042")
+ecrire("")
+
+variable prix_unitaire = Decimal.analyser("12 500")
+variable quantite = Decimal(3)
+variable remise_pct = Decimal.analyser("5")
+variable tva_pct = Decimal.analyser("18")
+
+variable brut = prix_unitaire * quantite
+variable remise = brut.pourcentage(remise_pct)
+variable net_ht = brut - remise
+variable taxe = net_ht.pourcentage(tva_pct)
+variable total_ttc = net_ht + taxe
+
+ligne("3 × Banque de données", brut)
+ligne("Remise 5 %", remise.oppose())
+ligne("Net HT", net_ht)
+ligne("TVA 18 %", taxe)
+ligne("TOTAL TTC", total_ttc)
+ecrire("")
+
+// Vérifications : tout doit être exact au centime.
+verifier(total_ttc == Decimal.analyser("42037.50"), "total inattendu")
+verifier(total_ttc.hors_taxe(tva_pct) == net_ht, "la TVA ne se défait pas exactement")
+ecrire("Vérifié : TVA réversible exactement, total = 42 037,50 FCFA")
+ecrire("")
+
+// Répartition entre trois associés, sans perdre un centime.
+ecrire("Répartition entre 3 associés :")
+variable parts = Decimal.repartir(total_ttc, 3)
+pour i, part dans parts:
+    ecrire(f"  Associé {i + 1} : {part.formater('FCFA')}")
+fin
+verifier(Decimal.somme(parts) == total_ttc.arrondir(2), "la répartition perd de l'argent")
+ecrire("Vérifié : la somme des parts égale le total")
+ecrire("")
+
+// Ce que les flottants feraient.
+ecrire("Pour comparaison, avec des réels natifs :")
+variable reel_natif = 0.1 + 0.2
+ecrire(f"  0.1 + 0.2 = {texte(reel_natif)}   (et non 0.3)")
+variable exact = Decimal.analyser("0.1") + Decimal.analyser("0.2")
+ecrire(f"  avec Decimal : {exact}   — l'égalité à 0,3 tient : {exact == Decimal.analyser('0.3')}")
