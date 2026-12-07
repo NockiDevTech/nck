@@ -11,13 +11,15 @@ depuis "module.nck" importer Decimal, ErreurDecimal
 variable total = 0
 variable echecs = 0
 
+// Un test réussi n'imprime rien : la sortie d'un passage vert doit tenir en
+// quelques lignes, sinon un échec lointain se perd dans le bruit (et les
+// annotations de CI tronquent). Un échec imprime tout ce qu'il faut pour le
+// diagnostiquer.
 fonction egal_txt(obtenu: texte, attendu: texte):
     total = total + 1
-    si (obtenu == attendu):
-        ecrire(f"  ok   {obtenu}")
-    sinon:
+    si (obtenu != attendu):
         echecs = echecs + 1
-        ecrire(f"  ÉCHEC attendu « {attendu} », obtenu « {obtenu} »")
+        ecrire(f"  ÉCHEC : attendu « {attendu} », obtenu « {obtenu} »")
     fin
 fin
 
@@ -41,7 +43,9 @@ fonction echec_attendu(action: fonction<rien>, quoi: texte):
         echecs = echecs + 1
         ecrire(f"  ÉCHEC {quoi} : aucune erreur levée")
     attraper ErreurDecimal e:
-        ecrire(f"  ok   {quoi} → {e.message}")
+        // Seul compte le fait de lever une ErreurDecimal (et non une erreur
+        // générique) : le message n'est pas vérifié ici.
+        variable vu = e.code
     fin
 fin
 
